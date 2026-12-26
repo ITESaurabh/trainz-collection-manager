@@ -6,12 +6,13 @@ pub mod remove;
 
 use std::collections::HashMap;
 use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::Duration;
 
 use crate::config::Config;
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::games::trs2004::Trs2004;
 use crate::id::{ItemId, VersionId};
 use crate::library::new_item;
@@ -165,6 +166,18 @@ fn remove_folder(folder: &Path) -> Result<()> {
         try_again(|| fs::remove_dir_all(folder))?;
     }
     Ok(())
+}
+
+/// An empty folder on the same disk as the game. This is the first thing that
+/// gets written there, so it also shows whether that is allowed.
+fn make_temporary(destination: &Destination) -> Result<PathBuf> {
+    let temporary = destination.temporary();
+    remove_folder(&temporary)?;
+    fs::create_dir_all(&temporary).map_err(|error| match error.kind() {
+        ErrorKind::PermissionDenied => Error::GameProtected(destination.root().to_path_buf()),
+        _ => Error::Io(error),
+    })?;
+    Ok(temporary)
 }
 
 /// Virus scanners hold on to new files for a moment, which makes Windows

@@ -28,6 +28,7 @@ pub enum Error {
     BadListName,
     NotAGame(PathBuf),
     GameRunning,
+    GameProtected(PathBuf),
     ProgramsUnknown,
     NoRoom {
         needed: u64,
@@ -90,6 +91,11 @@ impl fmt::Display for Error {
             ),
             Error::NotAGame(folder) => write!(f, "TRS2004 is not in {}.", folder.display()),
             Error::GameRunning => write!(f, "TRS2004 is running. Close it first."),
+            Error::GameProtected(folder) => write!(
+                f,
+                "Windows does not allow changes in {}. Move the game to another folder, such as C:\\Games.",
+                folder.display()
+            ),
             Error::ProgramsUnknown => write!(
                 f,
                 "The app cannot find out whether TRS2004 is running, so it will not change anything."

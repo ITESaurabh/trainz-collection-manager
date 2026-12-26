@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::record::{Folder, FolderState, Record, Unfinished};
-use super::{Destination, Installed, remove_folder, try_again};
+use super::{Destination, Installed, make_temporary, remove_folder, try_again};
 use crate::addon::Addon;
 use crate::config::Config;
 use crate::error::{Error, Result};
@@ -137,12 +137,9 @@ impl Job {
         if destination.is_game_running()? {
             return Err(Error::GameRunning);
         }
+        let temporary = make_temporary(destination)?;
+        check_room(&temporary, self.unpacked_size)?;
         fs::create_dir_all(destination.items())?;
-        check_room(&destination.items(), self.unpacked_size)?;
-
-        let temporary = destination.temporary();
-        remove_folder(&temporary)?;
-        fs::create_dir_all(&temporary)?;
         let result = self.unpack_all(&temporary, report, cancelled);
         if result.is_err() {
             remove_folder(&temporary)?;

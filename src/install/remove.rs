@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 
 use super::record::{FolderState, Record};
-use super::{Destination, Installed, remove_folder, try_again};
+use super::{Destination, Installed, make_temporary, remove_folder, try_again};
 use crate::error::{Error, Result};
 use crate::id::ItemId;
 
@@ -71,9 +71,7 @@ impl Removal {
             return Err(Error::GameRunning);
         }
         let mut record = Record::read(&destination.record())?;
-        let temporary = destination.temporary();
-        remove_folder(&temporary)?;
-        fs::create_dir_all(&temporary)?;
+        let temporary = make_temporary(destination)?;
         // Moving is all or nothing for each folder. Deleting is not.
         for name in &self.folders {
             let from = destination.items().join(name);
