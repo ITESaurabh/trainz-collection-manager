@@ -52,14 +52,8 @@ pub fn collection(name: &str) -> PathBuf {
 pub fn game(name: &str) -> PathBuf {
     let game = folder(name);
     fs::create_dir_all(game.join("World/dispatcher/downloads")).unwrap();
-    fs::create_dir_all(game.join("Settings")).unwrap();
     fs::create_dir_all(game.join("Cache")).unwrap();
     fs::write(game.join("TRS2004.exe"), "").unwrap();
-    fs::write(
-        game.join("Settings/caching.txt"),
-        "cache_trains 1\nworld_cache_Dispatcher 1\n",
-    )
-    .unwrap();
     fs::write(game.join("Cache/world_cache_dispatcher.chump"), "old").unwrap();
     game
 }

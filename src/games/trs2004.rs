@@ -98,22 +98,17 @@ impl Trs2004 {
         Ok(found)
     }
 
-    /// The game only looks for new items when its list of them is gone.
+    /// The game keeps a list of its items, and only looks for new ones when
+    /// that list is gone. It makes a new one by itself.
     pub fn look_for_new_items(&self) -> Result<()> {
         let list = self
             .folder
             .join("Cache")
             .join("world_cache_dispatcher.chump");
         match fs::remove_file(&list) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error.into()),
-            _ => {}
+            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error.into()),
+            _ => Ok(()),
         }
-        let settings = self.folder.join("Settings").join("caching.txt");
-        if settings.exists() {
-            let text = crate::text::for_display(&fs::read(&settings)?);
-            fs::write(&settings, switch_off_list(&text))?;
-        }
-        Ok(())
     }
 
     /// `command` is what the user entered, for example to use Wine.
@@ -127,33 +122,5 @@ impl Trs2004 {
         };
         process.current_dir(&self.folder).spawn()?;
         Ok(())
-    }
-}
-
-/// Sets `world_cache_Dispatcher` to 0 and leaves the other lines as they are.
-fn switch_off_list(settings: &str) -> String {
-    let change = |line: &str| {
-        let is_it = line
-            .trim_start()
-            .to_lowercase()
-            .starts_with("world_cache_dispatcher");
-        match line.rfind('1') {
-            Some(at) if is_it => format!("{}0{}", &line[..at], &line[at + 1..]),
-            _ => line.to_string(),
-        }
-    };
-    settings.split_inclusive('\n').map(change).collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_one_setting_changes() {
-        let before = "world_cache_USA 1\r\nworld_cache_Dispatcher 1\r\ncache_trains 1";
-        let after = "world_cache_USA 1\r\nworld_cache_Dispatcher 0\r\ncache_trains 1";
-        assert_eq!(switch_off_list(before), after);
-        assert_eq!(switch_off_list(after), after);
     }
 }

@@ -105,14 +105,24 @@ fn an_item_comes_with_its_parts_and_repairs() {
     let Destination::Game(game) = &setup.destination else {
         unreachable!()
     };
-    let settings = fs::read_to_string(game.folder.join("Settings/caching.txt")).unwrap();
-    assert_eq!(settings, "cache_trains 1\nworld_cache_Dispatcher 0\n");
     assert!(
         !game
             .folder
             .join("Cache/world_cache_dispatcher.chump")
             .exists()
     );
+}
+
+#[test]
+fn items_can_be_saved_to_a_folder() {
+    let mut setup = setup("saving");
+    setup.downloads = common::folder("saving_target");
+    setup.destination = Destination::Folder(setup.downloads.clone());
+    setup.install(BLUE, false).unwrap();
+    let saved = ["kuid 100 2", "kuid2 100 10 1", "tcm-installed.json"];
+    assert_eq!(setup.folders(), saved);
+    setup.remove(BLUE);
+    assert_eq!(setup.folders(), ["tcm-installed.json"]);
 }
 
 #[test]
