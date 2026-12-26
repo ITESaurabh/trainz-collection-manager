@@ -41,13 +41,15 @@ impl Config {
             .map_or("", |setting| &setting.value)
     }
 
+    /// The first of these settings that has a value.
+    pub fn first_of(&self, names: &[&str]) -> &str {
+        let mut values = names.iter().map(|name| self.value(name));
+        values.find(|value| !value.is_empty()).unwrap_or_default()
+    }
+
     /// The name to show for an addon. The game prefers `username` as well.
     pub fn title(&self) -> &str {
-        ["username", "name", "asset-filename"]
-            .into_iter()
-            .map(|name| self.value(name))
-            .find(|value| !value.is_empty())
-            .unwrap_or_default()
+        self.first_of(&["username", "name", "asset-filename"])
     }
 }
 

@@ -4,6 +4,7 @@ pub mod addon;
 pub mod config;
 pub mod error;
 pub mod id;
+pub mod library;
 pub mod read;
 pub mod unpack;
 
