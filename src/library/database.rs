@@ -78,7 +78,11 @@ impl Database {
     /// Opens the file, and creates it if it is not there yet.
     pub fn open(path: &Path) -> Result<Database> {
         let connection = Connection::open(path)?;
-        connection.execute_batch("PRAGMA foreign_keys = ON; PRAGMA synchronous = NORMAL;")?;
+        // Without the last one, a scan would lock the file the whole time, and
+        // the window could not show anything until it is done.
+        connection.execute_batch(
+            "PRAGMA foreign_keys = ON; PRAGMA synchronous = NORMAL; PRAGMA cache_spill = OFF;",
+        )?;
         match data_version(&connection)? {
             DATA_VERSION => {}
             newer if newer > DATA_VERSION => return Err(Error::NewerData),
