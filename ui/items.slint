@@ -115,6 +115,7 @@ component Tile inherits Pressable {
     }
     quick := Button {
         visible: root.cell.quick != "" && (root.hovered || self.hovered);
+        width: self.preferred-width;
         x: parent.width - self.width - 7px;
         y: 7px;
         height: 25px;
@@ -158,6 +159,7 @@ component ListLine inherits Pressable {
             quick := Button {
                 visible: root.cell.quick != "" && (root.hovered || self.hovered);
                 x: 0;
+                width: self.preferred-width;
                 height: 25px;
                 text: root.cell.quick;
                 clicked => { Items.quick(root.cell.id); }
