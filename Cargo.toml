@@ -10,3 +10,7 @@ name = "tcm"
 path = "src/lib.rs"
 
 [dependencies]
+
+# Unpacking takes about 5 times as long without optimisation.
+[profile.dev]
+opt-level = 2
