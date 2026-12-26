@@ -1,0 +1,317 @@
+// Buttons and fields. Each one is a small box you can read on its own.
+import { ListView, ScrollView } from "std-widgets.slint";
+import { Look, Icons, Icon } from "look.slint";
+
+// Anything you can press, with the mouse or with Enter and Space
+export component Pressable inherits Rectangle {
+    in property <string> label;                  // read aloud by screen readers
+    in property <bool> enabled: true;
+    in property <length> ring: -2px;             // where the focus ring is, from the edge
+    out property <bool> hovered: touch.has-hover && root.enabled;
+    out property <bool> pressed: touch.pressed;
+    callback clicked();
+    callback double-clicked();
+    public function take-focus() { focus.focus(); }
+
+    accessible-role: button;
+    accessible-label: label;
+    accessible-enabled: enabled;
+    accessible-action-default => { root.clicked(); }
+
+    property <bool> by-keyboard;
+    focus := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        focus-gained(reason) => { root.by-keyboard = reason != FocusReason.pointer-click; }
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+        touch := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: pointer;
+            clicked => { root.clicked(); }
+            double-clicked => { root.double-clicked(); }
+        }
+    }
+    @children
+    if focus.has-focus && root.by-keyboard: Rectangle {
+        x: root.ring;
+        y: root.ring;
+        width: root.width - 2 * root.ring;
+        height: root.height - 2 * root.ring;
+        border-width: 2px;
+        border-color: white;
+    }
+}
+
+export component Button inherits Pressable {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> go;                       // the main action, in amber
+    in property <bool> on;                       // the chosen one of several
+    in property <bool> dark;                     // for use on a photo
+    in property <length> size: go ? 15px : Look.small;
+    property <color> text-color: !root.enabled ? Look.ink-dim : go || on ? Look.on-amber : Look.ink;
+    label: text;
+    height: go ? 36px : 28px;
+    horizontal-stretch: 0;
+    border-width: 1px;
+    border-color: go || on ? Look.amber-line : root.hovered ? #aaaaaa : #5a5a5a;
+    background: !root.enabled ? Look.field
+        : go ? (root.hovered ? Look.amber-hover : Look.go)
+        : on ? Look.amber
+        : dark ? (root.hovered ? #333333 : #000000cc)
+        : root.hovered ? #3d3d3d : #2c2c2c;
+    HorizontalLayout {
+        padding-left: root.text == "" ? 6px : root.go ? 18px : 12px;
+        padding-right: self.padding-left;
+        spacing: 7px;
+        alignment: center;
+        if root.icon.width > 0: VerticalLayout {
+            alignment: center;
+            Icon { source: root.icon; color: root.text-color; }
+        }
+        if root.text != "": Text {
+            text: root.text;
+            color: root.text-color;
+            font-size: root.size;
+            font-weight: 700;
+            font-italic: root.go;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Text you can press
+export component Link inherits Pressable {
+    in property <string> text;
+    label: text;
+    ring: -3px;
+    height: words.preferred-height;
+    words := Text {
+        x: 0;
+        width: parent.width;
+        text: root.text;
+        color: root.hovered ? white : Look.amber;
+        font-size: Look.text;
+        overflow: elide;
+    }
+    Rectangle {
+        x: 0;
+        y: parent.height - 1px;
+        width: min(words.preferred-width, parent.width);
+        height: 1px;
+        background: words.color;
+    }
+}
+
+export component Tick inherits Pressable {
+    in property <string> text;
+    in property <bool> checked;
+    callback toggled();
+    label: text;
+    height: 22px;
+    accessible-role: checkbox;
+    accessible-checkable: true;
+    accessible-checked: checked;
+    clicked => { root.toggled(); }
+    HorizontalLayout {
+        spacing: 7px;
+        alignment: start;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 14px;
+                height: 14px;
+                border-width: 1px;
+                border-color: root.checked ? Look.amber : Look.edge;
+                border-radius: 2px;
+                background: root.checked ? Look.amber : Look.field;
+                if root.checked: Icon { source: Icons.check; size: 13px; color: Look.on-amber; }
+            }
+        }
+        Text { text: root.text; color: Look.ink; font-size: Look.text; vertical-alignment: center; }
+    }
+}
+
+export component Field inherits Rectangle {
+    in property <string> placeholder;
+    in property <image> icon;
+    in-out property <string> text <=> input.text;
+    in property <length> indent: root.icon.width > 0 ? 29px : 7px;
+    callback edited(string);
+    callback accepted(string);
+    public function take-focus() { input.focus(); }
+    height: 28px;
+    border-width: 1px;
+    border-color: input.has-focus ? white : Look.edge;
+    background: Look.field;
+    if root.icon.width > 0: Icon { x: 8px; source: root.icon; color: Look.ink-dim; }
+    if input.text == "": Text {
+        x: root.indent;
+        text: root.placeholder;
+        color: Look.ink-dim;
+        font-size: Look.text;
+    }
+    input := TextInput {
+        x: root.indent;
+        width: parent.width - self.x - 6px;
+        height: 100%;
+        vertical-alignment: center;
+        color: Look.ink;
+        font-size: Look.text;
+        selection-background-color: Look.amber;
+        selection-foreground-color: Look.on-amber;
+        single-line: true;
+        accessible-role: text-input;
+        accessible-label: root.placeholder;
+        edited => { root.edited(self.text); }
+        accepted => { root.accepted(self.text); }
+        key-pressed(event) => {
+            if (event.text == Key.Escape && self.text != "") {
+                self.text = "";
+                root.edited("");
+                return accept;
+            }
+            return reject;
+        }
+    }
+}
+
+// A list that drops down
+export component Choice inherits HorizontalLayout {
+    in property <string> label;
+    in property <[string]> options;
+    in property <int> current;
+    in property <length> field-width: 150px;
+    callback picked(int);
+    spacing: 7px;
+    horizontal-stretch: 0;
+    Text { horizontal-stretch: 0; text: root.label; color: Look.ink-dim; font-size: Look.text; vertical-alignment: center; }
+    box := Pressable {
+        horizontal-stretch: 0;
+        width: root.field-width;
+        height: 28px;
+        label: root.label + ": " + root.options[root.current];
+        accessible-role: combobox;
+        accessible-value: root.options[root.current];
+        border-width: 1px;
+        border-color: self.hovered ? #aaaaaa : Look.edge;
+        background: Look.field;
+        clicked => { menu.show(); }
+        Text {
+            x: 7px;
+            width: parent.width - 30px;
+            text: root.options[root.current];
+            color: Look.ink;
+            font-size: Look.text;
+            overflow: elide;
+        }
+        Icon { x: parent.width - 22px; source: Icons.down; }
+        menu := PopupWindow {
+            y: box.height;
+            width: max(box.width, 190px);
+            height: min(340px, root.options.length * 25px + 2px);
+            property <int> at: root.current;
+            init => { keys.focus(); }
+            Rectangle {
+                background: #202020;
+                border-width: 1px;
+                border-color: Look.edge;
+                keys := FocusScope {
+                    key-pressed(event) => {
+                        if (event.text == Key.DownArrow) {
+                            menu.at = min(menu.at + 1, root.options.length - 1);
+                        } else if (event.text == Key.UpArrow) {
+                            menu.at = max(menu.at - 1, 0);
+                        } else if (event.text == Key.Return || event.text == " ") {
+                            root.picked(menu.at);
+                            menu.close();
+                        } else {
+                            return reject;
+                        }
+                        lines.content-y = min(0px, max(lines.visible-height - lines.content-height, -menu.at * 25px + 100px));
+                        return accept;
+                    }
+                    lines := ListView {
+                        x: 1px;
+                        y: 1px;
+                        width: parent.width - 2px;
+                        height: parent.height - 2px;
+                        for option[i] in root.options: Rectangle {
+                            height: 25px;
+                            background: i == menu.at ? Look.amber : transparent;
+                            Text {
+                                x: 9px;
+                                width: parent.width - 18px;
+                                text: option;
+                                color: i == menu.at ? Look.on-amber : Look.ink;
+                                font-size: Look.text;
+                                overflow: elide;
+                            }
+                            TouchArea {
+                                changed has-hover => { if (self.has-hover) { menu.at = i; } }
+                                clicked => {
+                                    root.picked(i);
+                                    menu.close();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// A line that opens to show more
+export component Expander inherits VerticalLayout {
+    in property <string> text;
+    in-out property <bool> open;
+    alignment: start;
+    Pressable {
+        height: 25px;
+        label: root.text;
+        accessible-expandable: true;
+        accessible-expanded: root.open;
+        clicked => { root.open = !root.open; }
+        HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
+            VerticalLayout {
+                alignment: center;
+                Icon { source: root.open ? Icons.down : Icons.right; size: 14px; }
+            }
+            Text { text: root.text; color: Look.ink; font-size: Look.text; vertical-alignment: center; }
+        }
+    }
+    Rectangle {
+        height: root.open ? inside.preferred-height : 0px;
+        visible: root.open;
+        clip: true;
+        inside := VerticalLayout {
+            padding-left: 20px;
+            padding-top: 2px;
+            padding-bottom: 6px;
+            @children
+        }
+    }
+}
+
+// Several choices next to each other, of which one is on
+export component Segment inherits HorizontalLayout {
+    in property <[string]> options;
+    in property <int> current;
+    in property <bool> dark;
+    callback picked(int);
+    for option[i] in root.options: Button {
+        text: option;
+        on: i == root.current;
+        dark: root.dark;
+        clicked => { root.picked(i); }
+    }
+}

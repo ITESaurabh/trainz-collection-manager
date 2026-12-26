@@ -1,0 +1,81 @@
+// Colours, icons, and the shapes that repeat everywhere. To restyle the app,
+// start here.
+
+export global Look {
+    out property <color> ground: #060606;
+    out property <color> panel: #0b0b0b;
+    out property <color> field: #1d1d1d;
+    out property <color> steel: #383838;
+    out property <color> steel-hover: #4d4d4d;
+    out property <color> ink: #f6f6f6;
+    out property <color> ink-dim: #b4b4b4;
+    out property <color> ink-plate: #d2d2d2;     // small text on steel
+    out property <color> rule: #2e2e2e;
+    out property <color> edge: #7a7a7a;
+    out property <color> amber: #ffd21f;         // "this one" and "do it"
+    out property <color> amber-line: #f2a000;
+    out property <color> amber-hover: #ffe14d;
+    out property <color> on-amber: #140d00;
+    out property <color> on-amber-dim: #3a2600;
+    out property <color> warn: #ffb24d;
+    out property <brush> plate: @linear-gradient(180deg, #ffb200, #f29a00);
+    out property <brush> go: @linear-gradient(180deg, #ffd21f, #f29100);
+    out property <brush> current: @linear-gradient(90deg, #ffd21f, #f29100);
+
+    out property <length> text: 13.5px;
+    out property <length> small: 12.5px;
+}
+
+export global Icons {
+    out property <image> alert: @image-url("icons/alert-triangle.svg");
+    out property <image> check: @image-url("icons/check.svg");
+    out property <image> discord: @image-url("icons/brand-discord.svg");
+    out property <image> down: @image-url("icons/chevron-down.svg");
+    out property <image> folder: @image-url("icons/folder.svg");
+    out property <image> github: @image-url("icons/brand-github.svg");
+    out property <image> grid: @image-url("icons/layout-grid.svg");
+    out property <image> left: @image-url("icons/chevron-left.svg");
+    out property <image> list: @image-url("icons/list.svg");
+    out property <image> maximize: @image-url("icons/arrows-maximize.svg");
+    out property <image> menu: @image-url("icons/menu.svg");
+    out property <image> play: @image-url("icons/player-play.svg");
+    out property <image> plus: @image-url("icons/plus.svg");
+    out property <image> right: @image-url("icons/chevron-right.svg");
+    out property <image> search: @image-url("icons/search.svg");
+    out property <image> tool: @image-url("icons/tool.svg");
+    out property <image> up: @image-url("icons/chevron-up.svg");
+    out property <image> x: @image-url("icons/x.svg");
+    out property <image> zoom-in: @image-url("icons/zoom-in.svg");
+    out property <image> zoom-out: @image-url("icons/zoom-out.svg");
+}
+
+export component Icon inherits Image {
+    in property <length> size: 16px;
+    in property <color> color: Look.ink;
+    width: size;
+    height: size;
+    colorize: color;
+}
+
+// A plate with slanted ends, as in the bar at the top
+export component Plate inherits Path {
+    in property <bool> slant-left: true;
+    in property <bool> slant-right: true;
+    property <float> w: self.width / 1px;
+    property <float> h: self.height / 1px;
+    viewbox-width: w;
+    viewbox-height: h;
+    MoveTo { x: root.slant-left ? 20 : 0; y: 0; }
+    LineTo { x: root.w; y: 0; }
+    LineTo { x: root.w - (root.slant-right ? 20 : 0); y: root.h; }
+    LineTo { x: 0; y: root.h; }
+    Close { }
+}
+
+// Big slanted text for names and buttons
+export component Title inherits Text {
+    color: Look.ink;
+    font-weight: 700;
+    font-italic: true;
+    overflow: elide;
+}
