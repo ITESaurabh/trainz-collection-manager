@@ -13,6 +13,7 @@ pub mod library;
 pub mod parts;
 pub mod read;
 pub mod repairs;
+pub mod settings;
 pub mod tested;
 pub mod unpack;
 
