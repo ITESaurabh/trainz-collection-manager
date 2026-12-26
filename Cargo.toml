@@ -1,0 +1,12 @@
+[package]
+name = "trainz-collection-manager"
+version = "0.1.0"
+edition = "2024"
+license-file = "LICENSE"
+publish = false
+
+[lib]
+name = "tcm"
+path = "src/lib.rs"
+
+[dependencies]

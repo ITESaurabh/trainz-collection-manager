@@ -1,0 +1,1 @@
+//! Trainz Collection Manager.
