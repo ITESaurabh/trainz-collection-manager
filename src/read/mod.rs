@@ -1,7 +1,9 @@
-//! Finds and reads addons: .cdp files and open addon folders.
+//! Finds and reads addons: .cdp files, open addon folders, and archives that
+//! hold either of them.
 
 pub mod cdp;
 
+mod archive;
 mod config_text;
 mod folder;
 mod seven_zip;
@@ -12,6 +14,10 @@ use std::path::Path;
 
 use crate::addon::Addon;
 use crate::error::Result;
+
+/// 7-Zip opens more types than these. Each one added here needs a test,
+/// because some do not store the size of the files in them.
+const ARCHIVE_TYPES: [&str; 3] = ["7z", "rar", "zip"];
 
 /// Called once for every addon found, and once for every file that could not
 /// be read. The text says where it is.
@@ -38,12 +44,28 @@ fn look_into(path: &Path, visit: &mut Visit) -> Result<()> {
         }
     } else if is_cdp(path) {
         cdp::visit_addons(&fs::read(path)?, &place, visit);
+    } else if is_archive(path) {
+        archive::read(path, visit)?;
     }
     Ok(())
 }
 
 fn is_cdp(path: &Path) -> bool {
     has_extension(path, "cdp")
+}
+
+fn is_archive(path: &Path) -> bool {
+    ARCHIVE_TYPES.iter().any(|kind| has_extension(path, kind)) && !is_later_part(path)
+}
+
+/// Of "x.part1.rar", "x.part2.rar" and so on, only the first gets opened.
+/// 7-Zip finds the others by itself.
+fn is_later_part(path: &Path) -> bool {
+    let name = path.file_stem().unwrap_or_default().to_string_lossy();
+    name.to_lowercase()
+        .rsplit_once(".part")
+        .and_then(|(_, number)| number.parse::<u32>().ok())
+        .is_some_and(|number| number != 1)
 }
 
 fn has_extension(path: &Path, extension: &str) -> bool {

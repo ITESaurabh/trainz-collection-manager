@@ -10,7 +10,7 @@ use tcm::read::for_each_addon;
 use tcm::unpack::unpack;
 
 const HELP: &str = "\
-tcm-cli list <path>              show every addon in a file or folder
+tcm-cli list <path>              show every addon in a file, folder or archive
 tcm-cli check <path>             read everything completely, write nothing
 tcm-cli unpack <path> <folder>   write every addon as an open folder";
 
