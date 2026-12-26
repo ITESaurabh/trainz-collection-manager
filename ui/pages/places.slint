@@ -7,7 +7,7 @@ import { Pages, Page, Place } from "pages.slint";
 component PlaceButton inherits Pressable {
     in property <Place> place;
     property <color> ink: place.current || root.hovered ? Look.on-amber : Look.ink;
-    property <color> dim: place.current || root.hovered ? Look.on-amber : place.bad ? Look.warn : Look.ink-dim;
+    property <color> dim: place.current || root.hovered ? Look.on-amber : Look.ink-dim;
     label: place.name;
     ring: 2px;
     background: place.current || root.hovered ? Look.amber : Look.field;
@@ -19,7 +19,13 @@ component PlaceButton inherits Pressable {
         HorizontalLayout {
             spacing: 12px;
             Text { horizontal-stretch: 1; text: root.place.name; color: root.ink; font-size: 14px; font-weight: 700; overflow: elide; }
-            Text { text: root.place.note; color: root.dim; font-size: Look.small; }
+            if !root.place.bad: Text { text: root.place.note; color: root.dim; font-size: Look.small; }
+        }
+        if root.place.bad: Text {
+            text: root.place.note;
+            color: root.place.current || root.hovered ? Look.on-amber : Look.warn;
+            font-size: Look.small;
+            wrap: word-wrap;
         }
         Text { text: root.place.folder; color: root.dim; font-size: Look.small; overflow: elide; }
     }

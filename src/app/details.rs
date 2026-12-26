@@ -127,7 +127,6 @@ pub fn show_action(app: &App, collection: &Collection, position: usize) {
     let id = collection.item(position).id.id;
     let installed = app.installed.borrow();
     let is_wanted = installed.is_wanted(id);
-    let has_target = app.destination.borrow().is_some();
 
     let text = if is_wanted {
         "Remove".to_string()
@@ -142,7 +141,7 @@ pub fn show_action(app: &App, collection: &Collection, position: usize) {
     };
     let is_waiting = app.jobs.borrow().is_waiting(position);
     details.set_action(text.into());
-    details.set_can_act(!is_waiting && has_target);
+    details.set_can_act(!is_waiting);
     details.set_is_go(!is_wanted && !is_waiting);
     details.set_is_installed(is_wanted || installed.has(id));
     details.set_installed_text(format!("{}.", app.past()).into());

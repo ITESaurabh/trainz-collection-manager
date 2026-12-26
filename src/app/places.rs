@@ -288,7 +288,7 @@ pub fn show_places(app: &App) {
         let (note, bad) = match &game {
             Err(_) => ("Not found", true),
             Ok(game) if cfg!(windows) && game.is_in_program_files() => (
-                "In Program Files, where Windows can get in the way. Better move the game",
+                "In Program Files, where Windows protects the files. Better move the game to another folder first",
                 true,
             ),
             Ok(_) => ("Ready", false),

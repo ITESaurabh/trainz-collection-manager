@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::Duration;
 
-use super::{App, details, header, items, on_ui, side};
+use super::{App, details, header, items, on_ui, places, side};
 use crate::collection::Collection;
 use crate::error::{Error, Result};
 use crate::format;
@@ -139,6 +139,10 @@ pub fn install(app: &Rc<App>, positions: Vec<usize>) {
     let Some(collection) = app.collection() else {
         return;
     };
+    if app.destination.borrow().is_none() {
+        places::show_games(app, false);
+        return;
+    }
     {
         let installed = app.installed.borrow();
         let mut jobs = app.jobs.borrow_mut();

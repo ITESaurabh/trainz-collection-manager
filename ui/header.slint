@@ -98,13 +98,13 @@ export component HeaderBar inherits Rectangle {
             padding-left: 23px;
             padding-right: 23px;
             alignment: center;
-            spacing: 8px;
+            spacing: 5px;
             Stripes {
                 progress: Header.progress;
                 unlit: Header.way == Way.stopped ? #a32a1a : Header.way == Way.untested ? #5a4100 : #2c2c2c;
             }
             HorizontalLayout {
-                height: 28px;
+                height: 34px;
                 alignment: center;
                 spacing: 9px;
                 accessible-role: text;
@@ -122,6 +122,7 @@ export component HeaderBar inherits Rectangle {
                     color: Look.ink;
                     font-size: Look.text;
                     vertical-alignment: center;
+                    wrap: word-wrap;
                     overflow: elide;
                 }
                 if Header.can-cancel: VerticalLayout {
