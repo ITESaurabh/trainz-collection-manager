@@ -21,6 +21,24 @@ pub enum Error {
     PasswordNeeded,
     /// Holds the message from 7-Zip.
     Archive(String),
+    NotWritable(PathBuf),
+    InUse,
+    NewerData,
+    CollectionMissing(PathBuf),
+    BadListName,
+    NotAGame(PathBuf),
+    GameRunning,
+    ProgramsUnknown,
+    NoRoom {
+        needed: u64,
+        free: u64,
+    },
+    NotInSource,
+    Cancelled,
+    /// Holds what is wrong with a settings file or the installed list.
+    BadFile(PathBuf, String),
+    /// Holds the message from SQLite.
+    Database(String),
     Io(io::Error),
 }
 
@@ -51,6 +69,47 @@ impl fmt::Display for Error {
                     f,
                     "The archive could not be read completely. 7-Zip says: {message}"
                 )
+            }
+            Error::NotWritable(folder) => write!(
+                f,
+                "Nothing can be saved in {}. Copy the collection to a drive you can write to.",
+                folder.display()
+            ),
+            Error::InUse => write!(
+                f,
+                "This collection is open in another window or on another computer. You can browse it, but not change anything."
+            ),
+            Error::NewerData => write!(
+                f,
+                "This collection was opened with a newer version of the app. You can browse it, but not change anything."
+            ),
+            Error::CollectionMissing(folder) => write!(f, "{} is not there.", folder.display()),
+            Error::BadListName => write!(
+                f,
+                "A list needs a name that can be a file name, without / \\ : * ? \" < > |"
+            ),
+            Error::NotAGame(folder) => write!(f, "TRS2004 is not in {}.", folder.display()),
+            Error::GameRunning => write!(f, "TRS2004 is running. Close it first."),
+            Error::ProgramsUnknown => write!(
+                f,
+                "The app cannot find out whether TRS2004 is running, so it will not change anything."
+            ),
+            Error::NoRoom { needed, free } => write!(
+                f,
+                "There is not enough room on the disk: {} MB needed, {} MB free.",
+                needed / 1_000_000,
+                free / 1_000_000
+            ),
+            Error::NotInSource => write!(
+                f,
+                "An addon file has changed since it was scanned. Scan the collection again."
+            ),
+            Error::Cancelled => write!(f, "Cancelled."),
+            Error::BadFile(path, reason) => {
+                write!(f, "{} cannot be read: {reason}", path.display())
+            }
+            Error::Database(message) => {
+                write!(f, "The library could not be read or saved: {message}")
             }
             Error::Io(error) => write!(f, "{error}"),
         }
