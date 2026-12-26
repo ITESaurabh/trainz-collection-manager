@@ -1,8 +1,11 @@
 //! Trainz Collection Manager. README.md lists which file does what.
 
 pub mod addon;
+pub mod browse;
+pub mod collection;
 pub mod config;
 pub mod error;
+pub mod format;
 pub mod games;
 pub mod id;
 pub mod install;
