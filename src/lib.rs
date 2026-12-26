@@ -3,6 +3,7 @@
 pub mod addon;
 pub mod config;
 pub mod error;
+pub mod games;
 pub mod id;
 pub mod library;
 pub mod parts;
