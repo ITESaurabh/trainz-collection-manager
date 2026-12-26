@@ -67,6 +67,7 @@ export component AppWindow inherits Window {
                 root.big-open = true;
                 return accept;
             }
+            if (items.press(event.text)) { return accept; }
             return reject;
         }
         VerticalLayout {
