@@ -1,0 +1,173 @@
+// The bar at the top: the collection on the left, the game on the right, and
+// what is on its way between them.
+import { Look, Icons, Icon, Plate, Title } from "look.slint";
+import { Pressable, Button } from "widgets.slint";
+
+export enum Way { calm, busy, stopped, untested }
+
+export global Header {
+    in property <string> collection-name;
+    in property <string> collection-folder;
+    in property <bool> has-collection;
+    in property <string> target-label: "Game";
+    in property <string> target-name;
+    in property <string> target-folder;
+    in property <bool> saves-to-folder;
+    in property <string> start-text: "Start";
+    in property <bool> can-start;
+    in property <Way> way;
+    in property <float> progress;                // 0 to 1
+    in property <string> strong;                 // the first part of the message, in bold
+    in property <string> message;
+    in property <bool> can-cancel;
+    in property <bool> can-dismiss;
+    callback choose-collection();
+    callback choose-game();
+    callback start();
+    callback cancel();
+    callback dismiss();
+}
+
+component End inherits Pressable {
+    in property <string> kind;
+    in property <string> name;
+    in property <string> place;
+    ring: 4px;
+    label: kind + ": " + name;
+    Plate { width: 100%; height: 100%; fill: root.hovered ? Look.steel-hover : Look.steel; }
+    VerticalLayout {
+        x: 32px;
+        width: parent.width - 90px;
+        alignment: center;
+        spacing: 1px;
+        Text { text: root.kind; color: Look.ink-plate; font-size: Look.small; font-italic: true; }
+        Title { text: root.name.to-uppercase(); font-size: 21px; }
+        Text { text: root.place; color: Look.ink-plate; font-size: Look.small; font-italic: true; overflow: elide; }
+    }
+    Icon { x: parent.width - 50px; source: Icons.down; }
+}
+
+component Stripes inherits Rectangle {
+    in property <float> progress;
+    in property <color> unlit;
+    property <int> count: floor(self.width / 20px);
+    height: 14px;
+    clip: true;
+    for i in root.count: Path {
+        x: i * 20px;
+        width: 19px;
+        height: 14px;
+        viewbox-width: 19;
+        viewbox-height: 14;
+        fill: root.progress > 0 && i <= root.progress * root.count ? #ffc400 : root.unlit;
+        commands: "M 5 0 L 19 0 L 14 14 L 0 14 Z";
+    }
+}
+
+export component HeaderBar inherits Rectangle {
+    callback open-menu();
+    height: 100px;
+    background: Look.ground;
+    HorizontalLayout {
+        padding: 12px;
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: -15px;
+        menu := Pressable {
+            width: 64px;
+            ring: 4px;
+            label: "Menu";
+            clicked => { root.open-menu(); }
+            Plate { width: 100%; height: 100%; slant-left: false; fill: menu.hovered ? Look.steel-hover : Look.steel; }
+            Icon { x: 15px; size: 22px; source: Icons.menu; }
+        }
+        End {
+            // The same share of the width, whatever the message in the middle is
+            preferred-width: 0px;
+            horizontal-stretch: 10;
+            min-width: 220px;
+            kind: "Collection";
+            name: Header.collection-name;
+            place: Header.collection-folder;
+            clicked => { Header.choose-collection(); }
+        }
+        VerticalLayout {
+            preferred-width: 0px;
+            horizontal-stretch: 16;
+            min-width: 320px;
+            padding-left: 23px;
+            padding-right: 23px;
+            alignment: center;
+            spacing: 8px;
+            Stripes {
+                progress: Header.progress;
+                unlit: Header.way == Way.stopped ? #a32a1a : Header.way == Way.untested ? #5a4100 : #2c2c2c;
+            }
+            HorizontalLayout {
+                height: 28px;
+                alignment: center;
+                spacing: 9px;
+                accessible-role: text;
+                accessible-label: Header.strong + " " + Header.message;
+                if Header.strong != "": Text {
+                    text: Header.strong;
+                    color: Look.ink;
+                    font-size: Look.text;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                Text {
+                    text: Header.message;
+                    color: Look.ink;
+                    font-size: Look.text;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                if Header.can-cancel: VerticalLayout {
+                    alignment: center;
+                    Button { height: 25px; text: "Cancel"; clicked => { Header.cancel(); } }
+                }
+                if Header.can-dismiss: VerticalLayout {
+                    alignment: center;
+                    Button { height: 25px; label: "Dismiss"; icon: Icons.x; clicked => { Header.dismiss(); } }
+                }
+            }
+        }
+        End {
+            // The same share of the width, whatever the message in the middle is
+            preferred-width: 0px;
+            horizontal-stretch: 10;
+            min-width: 220px;
+            kind: Header.target-label;
+            name: Header.target-name;
+            place: Header.target-folder;
+            clicked => { Header.choose-game(); }
+        }
+        go := Pressable {
+            width: 146px;
+            ring: 4px;
+            label: Header.start-text;
+            enabled: Header.can-start;
+            clicked => { Header.start(); }
+            property <color> text-color: self.enabled ? Look.on-amber : Look.ink-dim;
+            Plate {
+                width: 100%;
+                height: 100%;
+                slant-right: false;
+                fill: !go.enabled ? #262626 : go.hovered ? Look.amber-hover : Look.go;
+            }
+            HorizontalLayout {
+                padding-left: 14px;
+                spacing: 8px;
+                alignment: center;
+                if Header.start-text != "Running": VerticalLayout {
+                    alignment: center;
+                    Icon { size: 20px; source: Header.saves-to-folder ? Icons.folder : Icons.play; color: go.text-color; }
+                }
+                Title { text: Header.start-text.to-uppercase(); color: go.text-color; font-size: 19px; vertical-alignment: center; }
+            }
+        }
+    }
+    Rectangle { y: parent.height - 2px; height: 2px; background: Look.amber-line; }
+}

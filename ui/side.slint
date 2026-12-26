@@ -1,0 +1,151 @@
+// The menu on the left.
+import { ScrollView } from "std-widgets.slint";
+import { Look, Icons, Title } from "look.slint";
+import { Pressable, Button, Field } from "widgets.slint";
+
+export struct Kind { name: string, count: string, current: bool }
+export struct Entry {
+    key: string,
+    title: string,
+    note: string,                                // small text below the title
+    count: string,
+    current: bool,
+    kinds: [Kind],                               // the types inside it, only when it is open
+}
+
+export global Side {
+    in property <[Entry]> play;                  // trains, routes, scenarios, installed
+    in property <[Entry]> build;                 // for building routes
+    in property <[Kind]> lists;
+    callback open(string, string);               // entry, and type or ""
+    callback open-list(string);
+    callback add-list(string);
+}
+
+component Line inherits Pressable {
+    in property <Kind> kind;
+    height: 25px;
+    label: kind.name + ", " + kind.count;
+    background: self.hovered ? #ffffff17 : transparent;
+    if root.kind.current: Rectangle { x: 0; width: 3px; background: Look.amber; }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 11px;
+        spacing: 8px;
+        Text {
+            horizontal-stretch: 1;
+            text: root.kind.name;
+            color: root.kind.current ? Look.amber : Look.ink;
+            font-size: Look.text;
+            font-weight: root.kind.current ? 700 : 400;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Text { text: root.kind.count; color: Look.ink-plate; font-size: Look.text; vertical-alignment: center; }
+    }
+}
+
+component PlateEntry inherits VerticalLayout {
+    in property <Entry> entry;
+    in property <bool> low;
+    padding-bottom: 4px;
+    plate := Pressable {
+        height: root.low ? 29px : 46px;
+        label: root.entry.title + ", " + root.entry.count;
+        background: root.entry.current ? Look.current : self.hovered ? Look.steel-hover : Look.steel;
+        clicked => { Side.open(root.entry.key, ""); }
+        HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 11px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 1px;
+                Title {
+                    text: root.entry.title.to-uppercase();
+                    font-size: root.low ? 14px : 16px;
+                    color: root.entry.current ? Look.on-amber : Look.ink;
+                }
+                if !root.low: Text {
+                    text: root.entry.note;
+                    font-size: 12px;
+                    font-italic: true;
+                    color: root.entry.current ? #2a1b00 : Look.ink-plate;
+                    overflow: elide;
+                }
+            }
+            Text {
+                text: root.entry.count;
+                font-size: Look.text;
+                vertical-alignment: center;
+                color: root.entry.current ? #2a1b00 : Look.ink-plate;
+            }
+        }
+    }
+    if root.entry.kinds.length > 0: Rectangle {
+        background: #151515;
+        VerticalLayout {
+            padding-top: 4px;
+            padding-bottom: 4px;
+            for kind in root.entry.kinds: Line {
+                kind: kind;
+                clicked => { Side.open(root.entry.key, kind.name); }
+            }
+        }
+    }
+}
+
+component Heading inherits Text {
+    height: 27px;
+    color: Look.ink-dim;
+    font-size: 13px;
+    font-weight: 700;
+    font-italic: true;
+    vertical-alignment: center;
+}
+
+export component SideMenu inherits Rectangle {
+    width: 239px;
+    ScrollView {
+        width: 100%;
+        height: 100%;
+        VerticalLayout {
+            width: root.width - 1px;
+            padding: 0px;
+            padding-left: 12px;
+            padding-top: 10px;
+            alignment: start;
+            for entry in Side.play: PlateEntry { entry: entry; }
+            Heading { text: "  For building routes"; }
+            for entry in Side.build: PlateEntry { entry: entry; low: true; }
+            Heading { text: "  Lists"; }
+            for list in Side.lists: Line {
+                kind: list;
+                clicked => { Side.open-list(list.name); }
+            }
+            HorizontalLayout {
+                padding: 6px;
+                padding-left: 14px;
+                padding-right: 11px;
+                spacing: 5px;
+                name := Field {
+                    placeholder: "New list";
+                    accepted(text) => {
+                        Side.add-list(text);
+                        self.text = "";
+                    }
+                }
+                Button {
+                    width: 30px;
+                    label: "Add list";
+                    icon: Icons.plus;
+                    clicked => {
+                        Side.add-list(name.text);
+                        name.text = "";
+                    }
+                }
+            }
+        }
+    }
+    Rectangle { x: parent.width - 1px; width: 1px; background: Look.rule; }
+}
