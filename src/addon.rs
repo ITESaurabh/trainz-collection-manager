@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use crate::decompress::decompress;
+use crate::decompress::{decompress, unpacked_size};
 use crate::error::{Error, Result};
 
 /// The largest file or addon we accept. Real addons stay below this.
@@ -17,6 +17,8 @@ pub struct Addon<'a> {
     pub config_text: Vec<u8>,
     /// All other files.
     pub files: Vec<AddonFile<'a>>,
+    /// The picture a .cdp file carries for the game's download page.
+    pub thumbnail: Option<&'a [u8]>,
 }
 
 pub struct AddonFile<'a> {
@@ -49,11 +51,29 @@ impl<'a> Addon<'a> {
             folder_name,
             config_text,
             files,
+            thumbnail: None,
         })
     }
 }
 
 impl AddonFile<'_> {
+    /// Size on the disk once it is unpacked.
+    pub fn size(&self) -> u64 {
+        match &self.contents {
+            Contents::Compressed(data) => unpacked_size(data),
+            Contents::OnDisk(path) => std::fs::metadata(path).map_or(0, |info| info.len()),
+            Contents::InMemory(data) => data.len() as u64,
+        }
+    }
+
+    /// Size as it is stored now.
+    pub fn stored_size(&self) -> u64 {
+        match &self.contents {
+            Contents::Compressed(data) => data.len() as u64,
+            _ => self.size(),
+        }
+    }
+
     pub fn read(&self) -> Result<Vec<u8>> {
         match &self.contents {
             Contents::Compressed(data) => decompress(data),

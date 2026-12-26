@@ -1,19 +1,43 @@
 //! Runs 7-Zip, which opens the archives. It stays a separate program, because
 //! its RAR code has a licence condition that does not fit the GPL.
 
+use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdout, Command, Stdio};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::thread::{self, JoinHandle};
 
 use crate::error::{Error, Result};
 
 /// One file in an archive.
+#[derive(Clone, Debug, PartialEq)]
 pub struct Entry {
+    /// Its place in the list of files.
+    pub position: usize,
     /// Always with "/" between the parts.
     pub path: String,
     pub size: u64,
     checksum: Option<u32>,
+}
+
+/// The library keeps entries as lines of text, because listing a large archive
+/// again takes several seconds.
+impl Entry {
+    pub fn to_line(&self) -> String {
+        let checksum = self.checksum.map_or("-".to_string(), |sum| sum.to_string());
+        format!("{} {} {checksum} {}", self.position, self.size, self.path)
+    }
+
+    pub fn from_line(line: &str) -> Option<Entry> {
+        let mut parts = line.splitn(4, ' ');
+        Some(Entry {
+            position: parts.next()?.parse().ok()?,
+            size: parts.next()?.parse().ok()?,
+            checksum: parts.next()?.parse().ok(),
+            path: parts.next()?.to_string(),
+        })
+    }
 }
 
 /// Lists the files in the order in which `Stream` delivers them.
@@ -34,11 +58,31 @@ pub struct Stream {
     process: Child,
     output: ChildStdout,
     messages: JoinHandle<Vec<u8>>,
+    /// The file with the names of the wanted entries.
+    list: Option<PathBuf>,
 }
 
 impl Stream {
     pub fn open(archive: &Path) -> Result<Stream> {
-        let mut process = start(&["e", "-so", "-bd"], archive)?;
+        Stream::start(&[], archive, None)
+    }
+
+    /// Delivers only these entries.
+    pub fn open_some(archive: &Path, entries: &[Entry]) -> Result<Stream> {
+        // In a file, because a command line has a limited length.
+        static NUMBER: AtomicU32 = AtomicU32::new(0);
+        let number = NUMBER.fetch_add(1, Ordering::Relaxed);
+        let name = format!("tcm-{}-{number}.txt", std::process::id());
+        let list = std::env::temp_dir().join(name);
+        let paths: Vec<&str> = entries.iter().map(|entry| entry.path.as_str()).collect();
+        fs::write(&list, paths.join("\n"))?;
+        let include = format!("-i@{}", list.display());
+        Stream::start(&["-spd", "-scsUTF-8", &include], archive, Some(list))
+    }
+
+    fn start(arguments: &[&str], archive: &Path, list: Option<PathBuf>) -> Result<Stream> {
+        let arguments = [&["e", "-so", "-bd"], arguments].concat();
+        let mut process = start(&arguments, archive)?;
         let output = process.stdout.take().expect("stdout is piped");
         let mut errors = process.stderr.take().expect("stderr is piped");
         // Read in the background: 7-Zip stops and waits if nobody takes its
@@ -52,6 +96,7 @@ impl Stream {
             process,
             output,
             messages,
+            list,
         })
     }
 
@@ -74,10 +119,20 @@ impl Stream {
         Ok(())
     }
 
+    /// Gives up before the end.
+    pub fn stop(mut self) -> Result<()> {
+        self.process.kill()?;
+        let _ = self.finish();
+        Ok(())
+    }
+
     /// Reports what 7-Zip had to complain about.
     pub fn finish(mut self) -> Result<()> {
         drop(self.output);
         let messages = self.messages.join().unwrap_or_default();
+        if let Some(list) = self.list {
+            let _ = fs::remove_file(list);
+        }
         if self.process.wait()?.success() {
             Ok(())
         } else {
@@ -150,6 +205,7 @@ fn parse_listing(listing: &str) -> Result<Vec<Entry>> {
         }
         let size = field("Size").and_then(|size| size.parse().ok());
         entries.push(Entry {
+            position: entries.len(),
             path: path.replace('\\', "/"),
             size: size.ok_or(Error::Damaged("the size of a file in it is unknown"))?,
             checksum: field("CRC").and_then(|crc| u32::from_str_radix(crc, 16).ok()),

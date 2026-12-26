@@ -24,6 +24,14 @@ const HEADER_SIZE: usize = 5;
 /// file that claims more than that is lying about its size.
 const BEST_FACTOR: usize = 160;
 
+/// The size stated in the header, without unpacking anything.
+pub fn unpacked_size(data: &[u8]) -> u64 {
+    match data.first_chunk() {
+        Some(size) if data.len() >= HEADER_SIZE => u32::from_le_bytes(*size).into(),
+        _ => 0,
+    }
+}
+
 pub fn decompress(data: &[u8]) -> Result<Vec<u8>> {
     // Empty files are stored without a full header.
     if data.len() < HEADER_SIZE {

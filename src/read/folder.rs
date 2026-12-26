@@ -4,8 +4,9 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use super::{Source, SourceKind, seconds};
 use crate::addon::{Addon, AddonFile, Contents};
-use crate::error::Result;
+use crate::error::{Error, Result};
 
 pub fn is_config(file_name: &str) -> bool {
     file_name.eq_ignore_ascii_case("config.txt")
@@ -25,7 +26,29 @@ pub fn find_config(entries: &[PathBuf]) -> Option<&PathBuf> {
     entries.iter().find(|path| is_config(&name_of(path)))
 }
 
-pub fn read(folder: &Path, config: &Path) -> Result<Addon<'static>> {
+/// Its size is that of all files together, and its date that of the newest.
+pub fn as_source(folder: &Path) -> Result<Source> {
+    let mut files = Vec::new();
+    collect_files(folder, "", &mut files)?;
+    let mut source = Source {
+        path: folder.to_path_buf(),
+        kind: SourceKind::Folder,
+        size: 0,
+        modified: 0,
+    };
+    for file in files {
+        if let Contents::OnDisk(path) = &file.contents {
+            let info = fs::metadata(path)?;
+            source.size += info.len();
+            source.modified = source.modified.max(seconds(&info));
+        }
+    }
+    Ok(source)
+}
+
+pub fn read(folder: &Path) -> Result<Addon<'static>> {
+    let entries = entries(folder)?;
+    let config = find_config(&entries).ok_or(Error::NotACdp)?;
     let config_text = fs::read(config)?;
     let mut files = Vec::new();
     collect_files(folder, "", &mut files)?;

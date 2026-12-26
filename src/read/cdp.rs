@@ -5,21 +5,24 @@
 
 use std::collections::HashSet;
 
-use super::Visit;
 use super::config_text;
 use super::tags::{Tag, Value, read_tags};
+use super::{Next, Place, Visit};
 use crate::addon::{Addon, AddonFile, Contents};
 use crate::error::{Error, Result};
 use crate::text;
 
 const HEADER_SIZE: usize = 16;
 
-pub(super) fn visit_addons(bytes: &[u8], place: &str, visit: &mut Visit) {
+pub(super) fn visit_addons(bytes: &[u8], place: &Place, visit: &mut Visit) -> Next {
     match read(bytes) {
         Ok(addons) => {
             for addon in addons {
-                visit(place, Ok(addon));
+                if visit(place, Ok(addon)) == Next::Stop {
+                    return Next::Stop;
+                }
             }
+            Next::Continue
         }
         Err(error) => visit(place, Err(error)),
     }
@@ -40,14 +43,23 @@ pub fn read(bytes: &[u8]) -> Result<Vec<Addon<'_>>> {
     // Some packs repeat the same addons. The first copy is enough.
     let mut seen = HashSet::new();
     let mut addons = Vec::new();
+    let mut thumbnail = None;
     for tag in read_tags(body)? {
-        if let (b"assets", Value::Group(assets)) = (tag.name, tag.value) {
-            for asset in assets {
-                if seen.insert(asset.name) {
-                    addons.push(read_asset(asset)?);
+        match (tag.name, tag.value) {
+            (b"thumbnail", Value::Binary(picture)) => thumbnail = Some(picture),
+            (b"assets", Value::Group(assets)) => {
+                for asset in assets {
+                    if seen.insert(asset.name) {
+                        addons.push(read_asset(asset)?);
+                    }
                 }
             }
+            _ => {}
         }
+    }
+    // There is one picture per file, and it shows the first addon in it.
+    if let Some(first) = addons.first_mut() {
+        first.thumbnail = thumbnail;
     }
     if addons.is_empty() {
         return Err(Error::Damaged("there is no addon inside"));

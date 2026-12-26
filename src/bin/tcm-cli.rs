@@ -6,7 +6,7 @@ use std::process::ExitCode;
 use tcm::addon::Addon;
 use tcm::config::Config;
 use tcm::error::Result;
-use tcm::read::for_each_addon;
+use tcm::read::{Next, find_sources};
 use tcm::unpack::unpack;
 
 const HELP: &str = "\
@@ -31,20 +31,28 @@ fn main() -> ExitCode {
     }
 }
 
-/// Does `job` for every addon and reports the problems at the end of each line.
+/// Does `job` for every addon and reports the problems along the way.
 fn run(path: &str, mut job: impl FnMut(&Addon) -> Result<()>) -> ExitCode {
     let mut addon_count = 0;
     let mut problem_count = 0;
-    for_each_addon(
-        Path::new(path),
-        &mut |place, found| match found.and_then(|addon| job(&addon)) {
-            Ok(()) => addon_count += 1,
-            Err(error) => {
-                problem_count += 1;
-                eprintln!("{place}: {error}");
+    let sources = find_sources(Path::new(path), "_tcm-data");
+    for (place, error) in sources.problems {
+        problem_count += 1;
+        eprintln!("{}: {error}", place.display());
+    }
+    for source in sources.found {
+        source.read(&mut |place, found| {
+            match found.and_then(|addon| job(&addon)) {
+                Ok(()) => addon_count += 1,
+                Err(error) => {
+                    problem_count += 1;
+                    let place = source.path.join(place.in_archive);
+                    eprintln!("{}: {error}", place.display());
+                }
             }
-        },
-    );
+            Next::Continue
+        });
+    }
     println!("{addon_count} addons, {problem_count} problems");
     if problem_count == 0 {
         ExitCode::SUCCESS
