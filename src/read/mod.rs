@@ -1,0 +1,3 @@
+//! Reads addons.
+
+mod tags;
