@@ -1,0 +1,175 @@
+// The picture over the whole window, with zoom.
+import { Look, Icons, Title } from "look.slint";
+import { Button, Segment } from "widgets.slint";
+import { Details, Version, FilmStrip, FamilyStrip } from "details.slint";
+
+export global Big {
+    in property <string> place;                  // "3 of 120, Steam, Germany, 1930s"
+    in property <[Version]> around;              // the items before and after this one
+    in property <int> around-at;
+    callback step(int);
+}
+
+export component BigPicture inherits Rectangle {
+    callback close();
+    background: black;
+
+    property <float> zoom: 1;
+    property <length> off-x;                     // how far the picture is moved
+    property <length> off-y;
+    property <float> ratio: Details.photo.width > 0 ? Details.photo.width / Details.photo.height : 1.5;
+    property <length> fit-width: min(stage.width, stage.height * ratio);
+    property <length> fit-height: fit-width / ratio;
+
+    function keep-inside() {
+        root.off-x = clamp(root.off-x, -max(0px, (root.fit-width * root.zoom - stage.width) / 2), max(0px, (root.fit-width * root.zoom - stage.width) / 2));
+        root.off-y = clamp(root.off-y, -max(0px, (root.fit-height * root.zoom - stage.height) / 2), max(0px, (root.fit-height * root.zoom - stage.height) / 2));
+    }
+    // x and y are the point that stays where it is, seen from the middle
+    function zoom-to(level: float, x: length, y: length) {
+        root.zoom-step(clamp(level, 1, 6), x, y);
+    }
+    function zoom-step(level: float, x: length, y: length) {
+        root.off-x = x - (x - root.off-x) * (level / root.zoom);
+        root.off-y = y - (y - root.off-y) * (level / root.zoom);
+        root.zoom = level;
+        root.keep-inside();
+    }
+    function step(by: int) {
+        Big.step(by);
+        root.reset();
+    }
+    function reset() {
+        root.zoom = 1;
+        root.off-x = 0px;
+        root.off-y = 0px;
+    }
+
+    TouchArea { }                                // nothing behind this can be root.pressed
+    keys := FocusScope {
+        init => { self.focus(); }
+        key-pressed(event) => {
+            if (event.text == Key.Escape) { root.close(); }
+            else if (event.text == Key.LeftArrow) { root.step(-1); }
+            else if (event.text == Key.RightArrow) { root.step(1); }
+            else if (event.text == "+" || event.text == "=") { root.zoom-to(root.zoom * 1.4, 0px, 0px); }
+            else if (event.text == "-") { root.zoom-to(root.zoom / 1.4, 0px, 0px); }
+            else if (event.text == "0") { root.reset(); }
+            else { return reject; }
+            return accept;
+        }
+        VerticalLayout {
+            Rectangle {
+                height: 62px;
+                background: #111111;
+                HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    spacing: 16px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        preferred-width: 0px;
+                        alignment: center;
+                        Title { text: Details.name.to-uppercase(); font-size: 21px; }
+                        Text { text: Big.place; color: Look.ink-dim; font-size: Look.text; overflow: elide; }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Button { text: Details.action; go: Details.is-go; enabled: Details.can-act; clicked => { Details.act(); } }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        preferred-width: 0px;
+                        alignment: center;
+                        HorizontalLayout {
+                            alignment: end;
+                            spacing: 7px;
+                            if Details.photo-names.length > 1: Segment {
+                                options: Details.photo-names;
+                                current: Details.photo-at;
+                                picked(i) => {
+                                    Details.show-photo(i);
+                                    root.reset();
+                                }
+                            }
+                            Button { width: 32px; label: "Zoom out"; icon: Icons.zoom-out; enabled: root.zoom > 1; clicked => { root.zoom-to(root.zoom / 1.6, 0px, 0px); } }
+                            Button { width: 32px; label: "Zoom in"; icon: Icons.zoom-in; enabled: root.zoom < 6; clicked => { root.zoom-to(root.zoom * 1.6, 0px, 0px); } }
+                            Button { text: "Close"; clicked => { root.close(); } }
+                        }
+                    }
+                }
+                Rectangle { y: parent.height - 2px; height: 2px; background: Look.amber-line; }
+            }
+            stage := Rectangle {
+                vertical-stretch: 1;
+                clip: true;
+                changed width => { root.keep-inside(); }
+                changed height => { root.keep-inside(); }
+                Image {
+                    x: (parent.width - self.width) / 2 + root.off-x;
+                    y: (parent.height - self.height) / 2 + root.off-y;
+                    width: root.fit-width * root.zoom;
+                    height: root.fit-height * root.zoom;
+                    source: Details.photo;
+                    image-fit: fill;
+                }
+                if Details.photo.width == 0: Text { text: "No picture"; color: Look.ink-dim; font-size: 16px; }
+                touch := TouchArea {
+                    property <length> last-x;
+                    property <length> last-y;
+                    property <bool> dragged;
+                    mouse-cursor: root.zoom > 1 ? (self.pressed ? grabbing : grab) : default;
+                    pointer-event(event) => {
+                        if (event.kind == PointerEventKind.down) {
+                            self.last-x = self.mouse-x;
+                            self.last-y = self.mouse-y;
+                            self.dragged = false;
+                            keys.focus();
+                        }
+                    }
+                    moved => {
+                        if (abs((self.mouse-x - self.last-x) / 1px) + abs((self.mouse-y - self.last-y) / 1px) > 3) { self.dragged = true; }
+                        if (self.dragged) {
+                            root.off-x += self.mouse-x - self.last-x;
+                            root.off-y += self.mouse-y - self.last-y;
+                            self.last-x = self.mouse-x;
+                            self.last-y = self.mouse-y;
+                            root.keep-inside();
+                        }
+                    }
+                    clicked => {
+                        if (!self.dragged) {
+                            if (root.zoom > 1) { root.reset(); }
+                            else { root.zoom-to(2.5, self.mouse-x - self.width / 2, self.mouse-y - self.height / 2); }
+                        }
+                    }
+                    scroll-event(event) => {
+                        root.zoom-to(event.delta-y > 0 ? root.zoom * 1.25 : root.zoom / 1.25, self.mouse-x - self.width / 2, self.mouse-y - self.height / 2);
+                        return accept;
+                    }
+                }
+                Button { x: 14px; width: 46px; height: 74px; dark: true; label: "Previous"; icon: Icons.left; clicked => { root.step(-1); } }
+                Button { x: parent.width - 60px; width: 46px; height: 74px; dark: true; label: "Next"; icon: Icons.right; clicked => { root.step(1); } }
+            }
+            if Details.versions.length > 1: FamilyStrip {
+                open(id) => {
+                    Details.open(id);
+                    root.reset();
+                }
+            }
+            if Details.versions.length <= 1: Rectangle {
+                height: 104px;
+                background: #111111;
+                FilmStrip {
+                    width: 100%;
+                    versions: Big.around;
+                    at: Big.around-at;
+                    open(id) => {
+                        Details.open(id);
+                        root.reset();
+                    }
+                }
+            }
+        }
+    }
+}

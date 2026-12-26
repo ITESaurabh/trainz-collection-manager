@@ -1,0 +1,347 @@
+// The items themselves, as pictures or as a list.
+import { ListView } from "std-widgets.slint";
+import { Look, Icons, Icon, Title } from "look.slint";
+import { Pressable, Button, Tick, Field, Choice } from "widgets.slint";
+import { Details } from "details.slint";
+
+export struct Cell {
+    index: int,                                  // position on the screen, starting at the first item
+    id: int,
+    name: string,
+    line: string,                                // second line below the picture
+    kind: string,
+    country: string,
+    period: string,
+    size: string,
+    state: string,                               // "Installed", "Waiting", "2 installed"
+    picture: image,
+    installed: bool,
+    quick: string,                               // text of the button that appears on hover, or empty
+}
+export struct Row { cells: [Cell] }
+
+export global Items {
+    in property <string> heading;
+    in property <string> heading-kind;
+    in property <string> summary;
+    in property <string> install-all;            // for a list: "Install all 14 (32 MB)"
+    in property <bool> can-share;
+    in property <bool> can-delete-list;
+    in property <[Row]> rows;
+    in property <int> selected: -1;              // index of a cell
+
+    in property <[string]> countries;
+    in property <int> country-at;
+    in property <[string]> periods;
+    in property <int> period-at;
+    in property <int> sort-at;
+    in property <bool> can-group;
+    in property <bool> grouped;
+    in property <bool> as-list;
+    in property <length> tile-width: 152px;
+    in-out property <string> query;
+
+    in property <string> empty-title;            // shown when there are no items
+    in property <string> empty-text;
+    in property <[string]> elsewhere;            // "Scenery (12)"
+    in property <bool> can-clear;
+    in property <bool> can-add-collection;
+
+    out property <int> columns: 1;
+    callback search(string);
+    callback pick-country(int);
+    callback pick-period(int);
+    callback pick-sort(int);
+    callback toggle-grouped();
+    callback show-as-list(bool);
+    callback open(int);
+    callback open-big(int);
+    callback quick(int);
+    callback act-on-all();
+    callback share();
+    callback delete-list();
+    callback go-elsewhere(int);
+    callback clear();
+    callback add-collection();
+    callback columns-changed();
+    callback move(int, int) -> int;              // by cells and by rows; returns the new row
+
+    public function set-columns(count: int) {
+        if (count != root.columns) {
+            root.columns = count;
+            root.columns-changed();
+        }
+    }
+}
+
+component Tile inherits Pressable {
+    in property <Cell> cell;
+    in property <bool> selected;
+    label: cell.name;
+    background: #161616;
+    clicked => { Items.open(root.cell.id); }
+    double-clicked => { Items.open-big(root.cell.id); }
+    Rectangle {
+        y: 0;
+        height: parent.height - 44px;
+        background: #222222;
+        if root.cell.picture.width == 0: Text { text: "No picture"; color: Look.ink-dim; font-size: Look.text; }
+        Image { width: 100%; height: 100%; source: root.cell.picture; image-fit: cover; }
+    }
+    Rectangle {
+        y: parent.height - 44px;
+        height: 44px;
+        background: root.selected || root.hovered || quick.hovered ? Look.amber-hover : Look.plate;
+        VerticalLayout {
+            padding-left: 7px;
+            padding-right: 7px;
+            alignment: center;
+            spacing: 1px;
+            HorizontalLayout {
+                spacing: 3px;
+                if root.cell.installed: Icon { source: Icons.check; color: Look.on-amber; }
+                Text { horizontal-stretch: 1; text: root.cell.name; color: Look.on-amber; font-size: 13px; font-weight: 700; overflow: elide; }
+            }
+            Text { text: root.cell.line; color: Look.on-amber-dim; font-size: 12px; overflow: elide; }
+        }
+    }
+    if root.selected: Rectangle {
+        x: -3px;
+        y: -3px;
+        width: parent.width + 6px;
+        height: parent.height + 6px;
+        border-width: 3px;
+        border-color: Look.amber-hover;
+    }
+    quick := Button {
+        visible: root.cell.quick != "" && (root.hovered || self.hovered);
+        x: parent.width - self.width - 7px;
+        y: 7px;
+        height: 25px;
+        dark: true;
+        text: root.cell.quick;
+        clicked => { Items.quick(root.cell.id); }
+    }
+}
+
+component ListLine inherits Pressable {
+    in property <Cell> cell;
+    in property <bool> selected;
+    property <color> dim: selected ? Look.on-amber : Look.ink-dim;
+    height: 33px;
+    ring: 1px;
+    label: cell.name;
+    background: selected ? Look.amber : root.hovered ? #ffffff14 : transparent;
+    clicked => { Items.open(root.cell.id); }
+    double-clicked => { Items.open-big(root.cell.id); }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 46px;
+                height: 29px;
+                background: #222222;
+                Image { width: 100%; height: 100%; source: root.cell.picture; image-fit: cover; }
+            }
+        }
+        Text { horizontal-stretch: 1; min-width: 150px; text: root.cell.name; color: root.selected ? Look.on-amber : Look.ink; font-size: 13px; font-weight: 700; vertical-alignment: center; overflow: elide; }
+        Text { width: 150px; text: root.cell.kind; color: root.dim; font-size: 13px; vertical-alignment: center; overflow: elide; }
+        Text { width: 120px; text: root.cell.country; color: root.dim; font-size: 13px; vertical-alignment: center; overflow: elide; }
+        Text { width: 60px; text: root.cell.period; color: root.dim; font-size: 13px; vertical-alignment: center; }
+        Text { width: 70px; text: root.cell.size; color: root.dim; font-size: 13px; vertical-alignment: center; horizontal-alignment: right; }
+        Rectangle {
+            width: 88px;
+            if !quick.visible: Text { x: 0; text: root.cell.state; color: root.dim; font-size: 13px; }
+            quick := Button {
+                visible: root.cell.quick != "" && (root.hovered || self.hovered);
+                x: 0;
+                height: 25px;
+                text: root.cell.quick;
+                clicked => { Items.quick(root.cell.id); }
+            }
+        }
+    }
+}
+
+component Column inherits Pressable {
+    in property <string> text;
+    in property <int> sort;
+    in property <bool> right;
+    label: "Sort by " + text;
+    ring: 1px;
+    height: 27px;
+    clicked => { Items.pick-sort(root.sort); }
+    Text {
+        width: 100%;
+        text: root.text;
+        horizontal-alignment: root.right ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
+        color: Items.sort-at == root.sort || root.hovered ? Look.ink : Look.ink-dim;
+        font-size: Look.text;
+        font-weight: Items.sort-at == root.sort ? 700 : 400;
+    }
+}
+
+component Tools inherits VerticalLayout {
+    public function take-focus() { search.take-focus(); }
+    padding: 9px;
+    padding-left: 14px;
+    padding-right: 14px;
+    spacing: 7px;
+    HorizontalLayout {
+        spacing: 11px;
+        height: 28px;
+        Title { text: Items.heading; font-size: 19px; vertical-alignment: center; }
+        if Items.heading-kind != "": Title { text: Items.heading-kind; font-size: 15px; color: Look.amber; vertical-alignment: center; }
+        Text { text: Items.summary; color: Look.ink-dim; font-size: Look.text; vertical-alignment: center; }
+        if Items.install-all != "": Button { height: 28px; size: 13px; go: true; text: Items.install-all; clicked => { Items.act-on-all(); } }
+        if Items.can-share: Button { text: "Share list"; clicked => { Items.share(); } }
+        if Items.can-delete-list: Button { text: "Delete list"; clicked => { Items.delete-list(); } }
+        Rectangle { horizontal-stretch: 1; }
+        search := Field {
+            width: 270px;
+            icon: Icons.search;
+            placeholder: "Search";
+            text <=> Items.query;
+            edited(text) => { Items.search(text); }
+        }
+        HorizontalLayout {
+            Button { width: 32px; label: "Pictures"; icon: Icons.grid; on: !Items.as-list; clicked => { Items.show-as-list(false); } }
+            Button { width: 32px; label: "List"; icon: Icons.list; on: Items.as-list; clicked => { Items.show-as-list(true); } }
+        }
+    }
+    HorizontalLayout {
+        spacing: 14px;
+        height: 28px;
+        if Items.countries.length > 2: Choice {
+            label: "Country";
+            options: Items.countries;
+            current: Items.country-at;
+            picked(i) => { Items.pick-country(i); }
+        }
+        if Items.periods.length > 2: Choice {
+            label: "Period";
+            field-width: 110px;
+            options: Items.periods;
+            current: Items.period-at;
+            picked(i) => { Items.pick-period(i); }
+        }
+        if !Items.as-list: Choice {
+            label: "Sort";
+            field-width: 90px;
+            options: ["Name", "Type", "Country", "Period", "Size"];
+            current: Items.sort-at;
+            picked(i) => { Items.pick-sort(i); }
+        }
+        if Items.can-group: VerticalLayout {
+            alignment: center;
+            Tick { text: "Group versions"; checked: Items.grouped; toggled => { Items.toggle-grouped(); } }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        if Details.hidden && Details.shown: Button { text: "Show details"; clicked => { Details.hidden = false; } }
+    }
+}
+
+component Nothing inherits VerticalLayout {
+    padding-top: 36px;
+    alignment: start;
+    spacing: 5px;
+    Text { text: Items.empty-title; color: Look.ink; font-size: 16px; font-weight: 700; horizontal-alignment: center; }
+    Text { text: Items.empty-text; color: Look.ink-dim; font-size: Look.text; horizontal-alignment: center; wrap: word-wrap; }
+    HorizontalLayout {
+        padding-top: 10px;
+        alignment: center;
+        spacing: 8px;
+        for place[i] in Items.elsewhere: Button { text: place; clicked => { Items.go-elsewhere(i); } }
+        if Items.can-clear: Button { text: "Clear search and filters"; clicked => { Items.clear(); } }
+        if Items.can-add-collection: Button { go: true; text: "Add a collection"; clicked => { Items.add-collection(); } }
+    }
+}
+
+export component ItemsPane inherits Rectangle {
+    background: Look.panel;
+    property <length> gap: 9px;
+    // Room for the scroll bar on the right
+    property <length> inner: area.width - 28px;
+    property <int> tile-columns: max(1, floor((inner + gap) / (Items.tile-width + gap)));
+    property <int> columns: Items.as-list ? 1 : tile-columns;
+    property <length> tile: (inner - (tile-columns - 1) * gap) / tile-columns;
+    property <length> row-height: Items.as-list ? 33px : tile * 2 / 3 + 44px + gap;
+    init => { Items.set-columns(root.columns); }
+    changed columns => { Items.set-columns(root.columns); }
+
+    public function focus-search() { tools.take-focus(); }
+    public function scroll-to(row: int) {
+        if (row * root.row-height < -view.content-y) {
+            view.content-y = -row * root.row-height;
+        } else if ((row + 1) * root.row-height > -view.content-y + view.visible-height) {
+            view.content-y = view.visible-height - (row + 1) * root.row-height;
+        }
+    }
+    public function scroll-to-top() { view.content-y = 0; }
+
+    VerticalLayout {
+        Rectangle { height: 1px; background: Look.rule; }
+        tools := Tools { }
+        Rectangle { height: 1px; background: Look.rule; }
+        if Items.as-list: Rectangle {
+            height: 27px;
+            background: Look.field;
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 28px;
+                spacing: 12px;
+                Column { horizontal-stretch: 1; text: "Name"; sort: 0; }
+                Column { width: 150px; text: "Type"; sort: 1; }
+                Column { width: 120px; text: "Country"; sort: 2; }
+                Column { width: 60px; text: "Period"; sort: 3; }
+                Column { width: 70px; text: "Size"; sort: 4; right: true; }
+                Rectangle { width: 88px; }
+            }
+        }
+        area := Rectangle {
+            vertical-stretch: 1;
+            clip: true;
+            if Items.empty-title != "": Nothing { }
+            keys := FocusScope {
+                property <int> page: max(1, floor(view.visible-height / root.row-height) - 1);
+                key-pressed(event) => {
+                    if (event.text == Key.LeftArrow) { root.scroll-to(Items.move(-1, 0)); }
+                    else if (event.text == Key.RightArrow) { root.scroll-to(Items.move(1, 0)); }
+                    else if (event.text == Key.UpArrow) { root.scroll-to(Items.move(0, -1)); }
+                    else if (event.text == Key.DownArrow) { root.scroll-to(Items.move(0, 1)); }
+                    else if (event.text == Key.PageUp) { root.scroll-to(Items.move(0, -self.page)); }
+                    else if (event.text == Key.PageDown) { root.scroll-to(Items.move(0, self.page)); }
+                    else if (event.text == Key.Home) { root.scroll-to(Items.move(-1000000, 0)); }
+                    else if (event.text == Key.End) { root.scroll-to(Items.move(1000000, 0)); }
+                    else { return reject; }
+                    return accept;
+                }
+                view := ListView {
+                    y: Items.as-list ? 0px : 5px;
+                    width: 100%;
+                    height: parent.height - self.y;
+                    for row in Items.rows: Rectangle {
+                        height: root.row-height;
+                        for cell[column] in row.cells: Rectangle {
+                            x: Items.as-list ? 0px : 14px + column * (root.tile + root.gap);
+                            y: Items.as-list ? 0px : 5px;
+                            width: Items.as-list ? area.width - 14px : root.tile;
+                            height: Items.as-list ? 33px : root.row-height - root.gap;
+                            if !Items.as-list: Tile {
+                                cell: cell;
+                                selected: cell.index == Items.selected;
+                            }
+                            if Items.as-list: ListLine {
+                                cell: cell;
+                                selected: cell.index == Items.selected;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

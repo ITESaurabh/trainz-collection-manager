@@ -1,0 +1,316 @@
+// Everything about the selected item, with its picture.
+import { ScrollView } from "std-widgets.slint";
+import { Look, Icons, Icon, Title } from "look.slint";
+import { Pressable, Button, Link, Tick, Expander, Segment } from "widgets.slint";
+
+export struct Pair { name: string, value: string, id: int, done: bool }
+export struct Version { id: int, name: string, picture: image, current: bool, installed: bool }
+
+export global Details {
+    in property <bool> shown;
+    in-out property <bool> hidden;               // by the user
+    in property <string> name;
+    in property <string> facts;                  // "Wagons, United Kingdom, 1900s, by ..."
+    in property <image> photo;
+    in property <[string]> photo-names;          // "Photo", "Map"
+    in property <int> photo-at;
+
+    in property <string> action;                 // text on the main button
+    in property <bool> can-act: true;
+    in property <bool> is-go;                    // Install is amber, Remove is not
+    in property <bool> is-installed;
+    in property <string> installed-text;
+    in property <string> tested;
+    in property <string> runs-on;                // the route of a scenario
+    in property <int> runs-on-id: -1;
+    in property <string> repaired;
+    in property <[string]> warnings;
+    in property <string> about;
+    in property <string> jobs-title;             // "3 jobs on this route"
+    in property <[Pair]> jobs;
+    in property <string> parts-title;            // "Needs 4 other items"
+    in property <[Pair]> parts;
+    in property <[Pair]> missing;
+    in property <[Pair]> lists;
+    in property <bool> can-change-lists: true;
+    in property <[Pair]> technical;
+
+    in property <string> family;
+    in property <string> version-count;          // "2 of 7 versions"
+    in property <string> family-action;          // "Install the other 6 (3 MB)" or empty
+    in property <string> family-done;            // "All installed"
+    in property <[Version]> versions;
+    in property <int> version-at;
+
+    callback act();
+    callback act-family();
+    callback open(int);
+    callback show-photo(int);
+    callback toggle-list(string);
+}
+
+component Line inherits Text {
+    color: Look.ink;
+    font-size: Look.text;
+    wrap: word-wrap;
+}
+
+component Table inherits VerticalLayout {
+    in property <[Pair]> pairs;
+    callback open(int);
+    max-width: 520px;
+    spacing: 2px;
+    for pair in pairs: HorizontalLayout {
+        spacing: 10px;
+        if pair.done: Icon { source: Icons.check; color: Look.amber; }
+        if pair.id < 0: Text {
+            horizontal-stretch: 1;
+            text: pair.name;
+            color: Look.ink;
+            font-size: Look.text;
+            overflow: elide;
+        }
+        if pair.id >= 0: Link {
+            horizontal-stretch: 1;
+            text: pair.name;
+            clicked => { root.open(pair.id); }
+        }
+        Text { text: pair.value; color: Look.ink-dim; font-size: Look.text; }
+    }
+}
+
+export component FilmStrip inherits Flickable {
+    in property <[Version]> versions;
+    in property <int> at;
+    callback open(int);
+    height: 96px;
+    content-width: versions.length * 103px + 12px;
+    content-height: self.height;
+    function show-current() {
+        self.content-x = min(0px, max(self.width - self.content-width, self.width / 2 - (root.at + 0.5) * 103px));
+    }
+    init => { show-current(); }
+    changed at => { show-current(); }
+    changed versions => { show-current(); }
+    changed width => { show-current(); }
+    for version[i] in root.versions: tile := Pressable {
+        x: 4px + i * 103px;
+        y: 8px;
+        width: 96px;
+        height: 79px;
+        label: version.name;
+        ring: -4px;
+        clicked => { root.open(version.id); }
+        Rectangle {
+            y: 0;
+            height: 57px;
+            background: #222222;
+            Image { width: 100%; height: 100%; source: version.picture; image-fit: cover; }
+        }
+        Rectangle {
+            y: 57px;
+            height: 22px;
+            background: version.current ? Look.amber : transparent;
+            HorizontalLayout {
+                padding-left: version.current ? 4px : 1px;
+                spacing: 3px;
+                if version.installed: VerticalLayout {
+                    alignment: center;
+                    Icon { source: Icons.check; size: 13px; color: version.current ? Look.on-amber : Look.amber; }
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: version.name;
+                    font-size: 12px;
+                    font-weight: version.current ? 700 : 400;
+                    color: version.current ? Look.on-amber : tile.hovered ? white : Look.ink-dim;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+        }
+        if version.current: Rectangle {
+            x: -3px;
+            y: -3px;
+            width: parent.width + 6px;
+            height: parent.height + 6px;
+            border-width: 3px;
+            border-color: Look.amber;
+        }
+    }
+}
+
+export component FamilyStrip inherits Rectangle {
+    callback open(int);
+    height: 104px;
+    background: #111111;
+    Rectangle { y: 0; height: 1px; background: Look.rule; }
+    HorizontalLayout {
+        padding-left: 22px;
+        spacing: 14px;
+        VerticalLayout {
+            width: 170px;
+            alignment: center;
+            spacing: 3px;
+            Text { text: Details.family; color: Look.ink; font-size: 14px; font-weight: 700; overflow: elide; }
+            Text { text: Details.version-count; color: Look.ink; font-size: Look.text; }
+            if Details.family-action != "": HorizontalLayout {
+                padding-top: 2px;
+                alignment: start;
+                Button { height: 25px; text: Details.family-action; clicked => { Details.act-family(); } }
+            }
+            if Details.family-done != "": Text { text: Details.family-done; color: Look.amber; font-size: Look.text; }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            FilmStrip {
+                versions: Details.versions;
+                at: Details.version-at;
+                open(id) => { root.open(id); }
+            }
+        }
+    }
+}
+
+export component DetailsPane inherits Rectangle {
+    callback show-big();
+    property <bool> has-versions: Details.versions.length > 1;
+    property <length> photo-height: self.height - (has-versions ? 104px : 0px);
+    property <float> photo-ratio: Details.photo.width > 0 ? Details.photo.width / Details.photo.height : 1.5;
+    property <length> photo-width: min(self.width * 0.6, photo-height * photo-ratio);
+    background: black;
+    clip: true;
+
+    // the picture, fading into the text
+    Rectangle {
+        x: parent.width - self.width;
+        y: 0;
+        width: root.photo-width;
+        height: root.photo-height;
+        see := Pressable {
+            label: "Big picture of " + Details.name;
+            ring: 3px;
+            clicked => { root.show-big(); }
+            Image { width: 100%; height: 100%; source: Details.photo; image-fit: contain; }
+            if Details.photo.width == 0: Text { text: "No picture"; color: Look.ink-dim; font-size: Look.text; }
+        }
+        Rectangle { x: 0; width: 16%; background: @linear-gradient(90deg, #000000, #00000000); }
+        HorizontalLayout {
+            x: parent.width - self.preferred-width - 12px;
+            y: parent.height - 40px;
+            width: self.preferred-width;
+            height: 28px;
+            spacing: 7px;
+            if Details.photo-names.length > 1: Segment {
+                options: Details.photo-names;
+                current: Details.photo-at;
+                dark: true;
+                picked(i) => { Details.show-photo(i); }
+            }
+            Button { dark: true; icon: Icons.maximize; text: "Big picture"; clicked => { root.show-big(); } }
+        }
+    }
+
+    words := ScrollView {
+        x: 0;
+        y: 0;
+        width: parent.width - root.photo-width;
+        height: root.photo-height;
+        VerticalLayout {
+            width: words.visible-width;
+            padding: 14px;
+            padding-left: 22px;
+            padding-top: 15px;
+            spacing: 7px;
+            alignment: start;
+            VerticalLayout {
+                spacing: 2px;
+                Title { text: Details.name.to-uppercase(); font-size: 25px; wrap: word-wrap; }
+                Text { text: Details.facts; color: Look.ink-dim; font-size: Look.text; wrap: word-wrap; }
+            }
+            HorizontalLayout {
+                padding-top: 3px;
+                padding-bottom: 3px;
+                alignment: start;
+                Button {
+                    text: Details.action;
+                    go: Details.is-go;
+                    enabled: Details.can-act;
+                    clicked => { Details.act(); }
+                }
+            }
+            HorizontalLayout {
+                spacing: 5px;
+                if Details.is-installed: VerticalLayout {
+                    alignment: start;
+                    padding-top: 1px;
+                    Icon { source: Icons.check; color: Look.amber; }
+                }
+                if Details.is-installed: Text { text: Details.installed-text; color: Look.amber; font-size: Look.text; }
+                Line { horizontal-stretch: 1; text: Details.tested; }
+            }
+            if Details.runs-on != "": HorizontalLayout {
+                spacing: 4px;
+                alignment: start;
+                Line { text: "Runs on"; wrap: no-wrap; }
+                if Details.runs-on-id >= 0: Link { text: Details.runs-on; clicked => { Details.open(Details.runs-on-id); } }
+                if Details.runs-on-id < 0: Line { text: Details.runs-on + ", which comes with the game."; wrap: no-wrap; }
+            }
+            if Details.repaired != "": HorizontalLayout {
+                spacing: 6px;
+                VerticalLayout { alignment: start; padding-top: 1px; Icon { source: Icons.tool; } }
+                Line { horizontal-stretch: 1; text: Details.repaired; }
+            }
+            for warning in Details.warnings: HorizontalLayout {
+                spacing: 6px;
+                VerticalLayout { alignment: start; padding-top: 1px; Icon { source: Icons.alert; color: Look.warn; } }
+                Line { horizontal-stretch: 1; text: warning; color: Look.warn; }
+            }
+            if Details.about != "": Line { text: Details.about; }
+            VerticalLayout {
+                if Details.jobs.length > 0: Expander {
+                    text: Details.jobs-title;
+                    open: true;
+                    Table { pairs: Details.jobs; open(id) => { Details.open(id); } }
+                }
+                if Details.missing.length > 0: Expander {
+                    text: "What is missing";
+                    Table { pairs: Details.missing; }
+                }
+                if Details.parts.length > 0: Expander {
+                    text: Details.parts-title;
+                    Table { pairs: Details.parts; open(id) => { Details.open(id); } }
+                }
+                if Details.lists.length > 0: Expander {
+                    text: "Lists";
+                    for list in Details.lists: Tick {
+                        text: list.name;
+                        checked: list.done;
+                        enabled: Details.can-change-lists;
+                        toggled => { Details.toggle-list(list.name); }
+                    }
+                }
+                Expander {
+                    text: "Technical details";
+                    Table { pairs: Details.technical; }
+                }
+            }
+        }
+    }
+
+    Button {
+        x: parent.width - self.width - 10px;
+        y: 10px;
+        width: 30px;
+        dark: true;
+        label: "Hide details";
+        icon: Icons.up;
+        clicked => { Details.hidden = true; }
+    }
+
+    if root.has-versions: FamilyStrip {
+        y: root.photo-height;
+        open(id) => { Details.open(id); }
+    }
+}
