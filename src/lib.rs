@@ -5,7 +5,9 @@ pub mod config;
 pub mod error;
 pub mod id;
 pub mod library;
+pub mod parts;
 pub mod read;
+pub mod repairs;
 pub mod unpack;
 
 mod decompress;
