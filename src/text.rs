@@ -18,3 +18,12 @@ pub fn from_windows(bytes: &[u8]) -> String {
         })
         .collect()
 }
+
+/// For names and descriptions that people read. Most are UTF-8, older ones
+/// are not.
+pub fn for_display(bytes: &[u8]) -> String {
+    match std::str::from_utf8(bytes) {
+        Ok(text) => text.to_string(),
+        Err(_) => from_windows(bytes),
+    }
+}
