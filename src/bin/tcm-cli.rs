@@ -2,17 +2,23 @@
 
 use std::path::Path;
 use std::process::ExitCode;
+use std::sync::atomic::AtomicBool;
+use std::time::Instant;
 
 use tcm::addon::Addon;
 use tcm::config::Config;
 use tcm::error::Result;
+use tcm::library::Library;
+use tcm::library::describe::Section;
+use tcm::library::scan::scan;
 use tcm::read::{Next, find_sources};
 use tcm::unpack::unpack;
 
 const HELP: &str = "\
 tcm-cli list <path>              show every addon in a file, folder or archive
 tcm-cli check <path>             read everything completely, write nothing
-tcm-cli unpack <path> <folder>   write every addon as an open folder";
+tcm-cli unpack <path> <folder>   write every addon as an open folder
+tcm-cli scan <collection>        bring the library in _tcm-data up to date";
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
@@ -24,11 +30,42 @@ fn main() -> ExitCode {
             println!("{}", unpack(addon, Path::new(folder))?.display());
             Ok(())
         }),
+        ["scan", collection] => finish(update_library(Path::new(collection))),
         _ => {
             println!("{HELP}");
             ExitCode::FAILURE
         }
     }
+}
+
+fn finish(result: Result<()>) -> ExitCode {
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("{error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn update_library(collection: &Path) -> Result<()> {
+    let library = Library::open(collection)?;
+    let started = Instant::now();
+    let report = |progress| eprintln!("{progress:?}");
+    let summary = scan(&library.folder, &report, &AtomicBool::new(false))?;
+    println!("{summary:?} in {:?}", started.elapsed());
+
+    let started = Instant::now();
+    let items = library.database.items()?;
+    println!("{} items opened in {:?}", items.len(), started.elapsed());
+    for section in Section::ALL {
+        let count = items.iter().filter(|item| item.section == section).count();
+        println!("{count:>7} {}", section.key());
+    }
+    for (file, problem) in library.database.problems()? {
+        println!("{file}: {problem}");
+    }
+    Ok(())
 }
 
 /// Does `job` for every addon and reports the problems along the way.
