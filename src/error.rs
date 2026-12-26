@@ -7,6 +7,11 @@ pub type Result<T> = std::result::Result<T, Error>;
 
 #[derive(Debug)]
 pub enum Error {
+    NotACdp,
+    CutOff {
+        expected: usize,
+        found: usize,
+    },
     Damaged(&'static str),
     TooLarge,
     UnsafeName(String),
@@ -16,6 +21,11 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
+            Error::NotACdp => write!(f, "This is not a Trainz addon file."),
+            Error::CutOff { expected, found } => write!(
+                f,
+                "The file is cut off: it should be {expected} bytes long, but only {found} are there."
+            ),
             Error::Damaged(what) => write!(f, "The file is damaged: {what}."),
             Error::TooLarge => write!(
                 f,
