@@ -3,6 +3,7 @@
 pub mod addon;
 pub mod config;
 pub mod error;
+pub mod id;
 pub mod read;
 pub mod unpack;
 
