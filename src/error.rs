@@ -9,6 +9,7 @@ pub type Result<T> = std::result::Result<T, Error>;
 pub enum Error {
     Damaged(&'static str),
     TooLarge,
+    UnsafeName(String),
     Io(io::Error),
 }
 
@@ -19,6 +20,10 @@ impl fmt::Display for Error {
             Error::TooLarge => write!(
                 f,
                 "Refused: it claims to hold more data than a Trainz addon can have."
+            ),
+            Error::UnsafeName(name) => write!(
+                f,
+                "Refused: it contains the file name \"{name}\", which could end up outside the addon's own folder."
             ),
             Error::Io(error) => write!(f, "{error}"),
         }
