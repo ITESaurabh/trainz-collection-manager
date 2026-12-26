@@ -17,6 +17,10 @@ pub enum Error {
     TooLarge,
     UnsafeName(String),
     AlreadyThere(PathBuf),
+    SevenZipMissing,
+    PasswordNeeded,
+    /// Holds the message from 7-Zip.
+    Archive(String),
     Io(io::Error),
 }
 
@@ -38,6 +42,16 @@ impl fmt::Display for Error {
                 "Refused: it contains the file name \"{name}\", which could end up outside the addon's own folder."
             ),
             Error::AlreadyThere(path) => write!(f, "{} already exists.", path.display()),
+            Error::SevenZipMissing => {
+                write!(f, "7-Zip is needed to open archives, but it was not found.")
+            }
+            Error::PasswordNeeded => write!(f, "The archive is protected with a password."),
+            Error::Archive(message) => {
+                write!(
+                    f,
+                    "The archive could not be read completely. 7-Zip says: {message}"
+                )
+            }
             Error::Io(error) => write!(f, "{error}"),
         }
     }

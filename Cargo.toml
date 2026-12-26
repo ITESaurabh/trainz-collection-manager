@@ -10,6 +10,7 @@ name = "tcm"
 path = "src/lib.rs"
 
 [dependencies]
+crc32fast = "1" # checks files that come out of an archive
 
 # Unpacking takes about 5 times as long without optimisation.
 [profile.dev]

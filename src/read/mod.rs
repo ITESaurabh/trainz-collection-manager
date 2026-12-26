@@ -4,6 +4,7 @@ pub mod cdp;
 
 mod config_text;
 mod folder;
+mod seven_zip;
 mod tags;
 
 use std::fs;
