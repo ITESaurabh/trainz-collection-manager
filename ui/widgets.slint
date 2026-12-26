@@ -268,17 +268,19 @@ export component Choice inherits HorizontalLayout {
     }
 }
 
-// A line that opens to show more
+// A line that opens to show more. The page it is on decides which one is open,
+// so that opening one closes the others.
 export component Expander inherits VerticalLayout {
     in property <string> text;
-    in-out property <bool> open;
+    in property <bool> open;
+    callback toggled();
     alignment: start;
     Pressable {
         height: 25px;
         label: root.text;
         accessible-expandable: true;
         accessible-expanded: root.open;
-        clicked => { root.open = !root.open; }
+        clicked => { root.toggled(); }
         HorizontalLayout {
             spacing: 6px;
             alignment: start;

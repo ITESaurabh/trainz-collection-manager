@@ -175,7 +175,10 @@ export component FamilyStrip inherits Rectangle {
 
 export component DetailsPane inherits Rectangle {
     callback show-big();
-    property <bool> has-versions: Details.versions.length > 1;
+    // The versions are only shown while there is room for the text as well.
+    property <bool> has-versions: Details.versions.length > 1 && self.height >= 230px;
+    property <string> open-part: "jobs";
+    function toggle(part: string) { root.open-part = root.open-part == part ? "" : part; }
     property <length> photo-height: self.height - (has-versions ? 104px : 0px);
     property <float> photo-ratio: Details.photo.width > 0 ? Details.photo.width / Details.photo.height : 1.5;
     property <length> photo-width: min(self.width * 0.6, photo-height * photo-ratio);
@@ -271,19 +274,26 @@ export component DetailsPane inherits Rectangle {
             VerticalLayout {
                 if Details.jobs.length > 0: Expander {
                     text: Details.jobs-title;
-                    open: true;
+                    open: root.open-part == "jobs";
+                    toggled => { root.toggle("jobs"); }
                     Table { pairs: Details.jobs; open(id) => { Details.open(id); } }
                 }
                 if Details.missing.length > 0: Expander {
                     text: "What is missing";
+                    open: root.open-part == "missing";
+                    toggled => { root.toggle("missing"); }
                     Table { pairs: Details.missing; }
                 }
                 if Details.parts.length > 0: Expander {
                     text: Details.parts-title;
+                    open: root.open-part == "parts";
+                    toggled => { root.toggle("parts"); }
                     Table { pairs: Details.parts; open(id) => { Details.open(id); } }
                 }
                 if Details.lists.length > 0: Expander {
                     text: "Lists";
+                    open: root.open-part == "lists";
+                    toggled => { root.toggle("lists"); }
                     for list in Details.lists: Tick {
                         text: list.name;
                         checked: list.done;
@@ -293,6 +303,8 @@ export component DetailsPane inherits Rectangle {
                 }
                 Expander {
                     text: "Technical details";
+                    open: root.open-part == "technical";
+                    toggled => { root.toggle("technical"); }
                     Table { pairs: Details.technical; }
                 }
             }
