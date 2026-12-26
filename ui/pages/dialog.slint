@@ -1,0 +1,98 @@
+// The frame around every page that opens over the window.
+import { ScrollView } from "std-widgets.slint";
+import { Look, Title } from "../look.slint";
+import { Button } from "../widgets.slint";
+
+export component Dialog inherits Rectangle {
+    in property <string> title;
+    in property <string> text;
+    in property <length> wide: 740px;
+    in property <string> cancel: "Close";
+    in property <string> action;                 // the amber button, or empty
+    in property <string> second;                 // another button, or empty
+    in property <string> note;                   // small text next to the buttons
+    callback close();
+    callback act();
+    callback act-second();
+    background: #000000bb;
+
+    TouchArea { }                                // nothing behind this can be root.pressed
+    FocusScope {
+        init => { self.focus(); }
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.close();
+                return accept;
+            }
+            if (event.text == Key.Return && root.action != "") {
+                root.act();
+                return accept;
+            }
+            return reject;
+        }
+        Rectangle {
+            width: min(root.wide, parent.width * 0.94);
+            height: min(body.preferred-height + foot.preferred-height + head.preferred-height + 10px, parent.height * 0.9);
+            background: #181818;
+            border-width: 1px;
+            border-color: Look.edge;
+            clip: true;
+            VerticalLayout {
+                Rectangle { height: 3px; background: Look.amber-line; }
+                head := VerticalLayout {
+                    padding: 24px;
+                    padding-top: 15px;
+                    padding-bottom: 10px;
+                    spacing: 6px;
+                    Title { text: root.title.to-uppercase(); font-size: 20px; wrap: word-wrap; }
+                    if root.text != "": Text { text: root.text; color: Look.ink; font-size: Look.text; wrap: word-wrap; }
+                }
+                scroll := ScrollView {
+                    vertical-stretch: 1;
+                    body := VerticalLayout {
+                        width: scroll.visible-width;
+                        padding-left: 24px;
+                        padding-right: 24px;
+                        padding-bottom: 10px;
+                        alignment: start;
+                        spacing: 9px;
+                        @children
+                    }
+                }
+                Rectangle { height: 1px; background: Look.rule; }
+                foot := HorizontalLayout {
+                    padding: 12px;
+                    padding-left: 24px;
+                    padding-right: 24px;
+                    spacing: 8px;
+                    Text { horizontal-stretch: 1; text: root.note; color: Look.ink-dim; font-size: Look.small; vertical-alignment: center; wrap: word-wrap; }
+                    if root.second != "": VerticalLayout {
+                        alignment: center;
+                        Button { min-width: 88px; text: root.second; clicked => { root.act-second(); } }
+                    }
+                    if root.action != "": VerticalLayout {
+                        alignment: center;
+                        Button { min-width: 88px; go: true; size: 14px; height: 32px; text: root.action; clicked => { root.act(); } }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Button { min-width: 88px; text: root.cancel; clicked => { root.close(); } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component Heading inherits Title {
+    color: Look.amber;
+    font-size: 15px;
+    height: 32px;
+    vertical-alignment: bottom;
+}
+
+export component Words inherits Text {
+    color: Look.ink;
+    font-size: Look.text;
+    wrap: word-wrap;
+}

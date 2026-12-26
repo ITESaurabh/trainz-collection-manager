@@ -1,0 +1,75 @@
+// What was found in added files or in a list, questions, and problems.
+import { Look } from "../look.slint";
+import { Tick } from "../widgets.slint";
+import { Dialog, Words } from "dialog.slint";
+import { Pages, Found } from "pages.slint";
+
+component FoundLine inherits Rectangle {
+    in property <Found> found;
+    in property <bool> with-picture: true;
+    HorizontalLayout {
+        padding-top: 6px;
+        padding-bottom: 7px;
+        spacing: 12px;
+        if root.with-picture: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 80px;
+                height: 48px;
+                background: #2a2a2a;
+                if root.found.picture.width == 0: Text { text: "?"; color: Look.ink-dim; font-size: 16px; }
+                Image { width: 100%; height: 100%; source: root.found.picture; image-fit: cover; }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Text { text: root.found.name; color: Look.ink; font-size: Look.text; font-weight: 700; overflow: elide; }
+            if root.found.note != "": Text { text: root.found.note; color: Look.ink-dim; font-size: Look.text; wrap: word-wrap; }
+        }
+        if root.found.state != "": Text {
+            width: 210px;
+            text: root.found.state;
+            color: root.found.bad ? Look.warn : root.found.good ? Look.amber : Look.ink;
+            font-size: Look.text;
+            wrap: word-wrap;
+            vertical-alignment: center;
+        }
+    }
+    Rectangle { y: parent.height - 1px; height: 1px; background: Look.rule; }
+}
+
+export component ResultPage inherits Dialog {
+    title: Pages.result-title;
+    text: Pages.result-text;
+    cancel: "Cancel";
+    action: Pages.result-action;
+    second: Pages.result-second;
+    act => { Pages.accept-result(); }
+    act-second => { Pages.accept-result-second(); }
+    VerticalLayout {
+        for found in Pages.result: FoundLine { found: found; }
+    }
+    if Pages.result-tick != "": Tick {
+        text: Pages.result-tick;
+        checked: Pages.result-ticked;
+        toggled => { Pages.result-ticked = !Pages.result-ticked; }
+    }
+}
+
+export component QuestionPage inherits Dialog {
+    title: Pages.question-title;
+    wide: 520px;
+    cancel: Pages.question-no;
+    second: Pages.question-yes;
+    act-second => { Pages.answer(true); }
+    Words { text: Pages.question-text; }
+}
+
+export component ProblemsPage inherits Dialog {
+    title: "Files with a problem";
+    text: "These could not be read completely. Everything else in them works. A new copy of the file usually helps.";
+    VerticalLayout {
+        for found in Pages.problems: FoundLine { found: found; with-picture: false; }
+    }
+}

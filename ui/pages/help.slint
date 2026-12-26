@@ -1,0 +1,90 @@
+// Help and About. Only text, so easy to change.
+import { Look, Icons } from "../look.slint";
+import { Button, Expander } from "../widgets.slint";
+import { Dialog, Heading, Words } from "dialog.slint";
+import { Pages } from "pages.slint";
+
+component Question inherits Rectangle {
+    in property <string> text;
+    in property <string> answer;
+    in property <bool> open;
+    VerticalLayout {
+        padding-top: 6px;
+        padding-bottom: 7px;
+        Expander {
+            text: root.text;
+            open: root.open;
+            Words { text: root.answer; }
+        }
+    }
+    Rectangle { y: parent.height - 1px; height: 1px; background: Look.rule; }
+}
+
+export component HelpPage inherits Dialog {
+    title: "Help";
+    VerticalLayout {
+        Question {
+            text: "How do I put something in the game?";
+            answer: "Select it and press Install. Every part it needs comes along. TRS2004 has to be closed while files are copied; press Start when it is done.";
+            open: true;
+        }
+        Question {
+            text: "I installed it, but the game does not show it";
+            answer: "TRS2004 looks for new items when it starts. Close the game and start it again. Trains are in Railyard, routes are in Surveyor and Driver.";
+        }
+        Question {
+            text: "What does \"Repaired\" mean?";
+            answer: "The train needs a cab, sound or horn that could not be found, and TRS2004 shows nothing at all for a train like that. The installed copy borrows the part from a similar train. Your addon file is not changed.";
+        }
+        Question {
+            text: "Why does a route have gaps?";
+            answer: "It uses items that could not be found. The route still loads, but those items are missing from it.";
+        }
+        Question {
+            text: "How do I remove something?";
+            answer: "Open Installed, select it and press Remove. Parts that another item still needs stay in the game.";
+        }
+        Question {
+            text: "Can I use this without a game?";
+            answer: "Yes. Click the game at the top right and choose \"No game\". Install then becomes Save files, which puts an item and all its parts in one folder.";
+        }
+        Question {
+            text: "Which files can I add?";
+            answer: "An ordinary folder works best: put your .cdp files or unpacked addon folders in it. Archives work too, such as .zip, .rar and .7z. They are only read, never changed.";
+        }
+        Question {
+            text: "What is the _tcm-data folder?";
+            answer: "The app makes it inside your collection. It holds the pictures, the list of what is in your files, and your own lists, so the collection opens straight away on any computer. Your addon files are not changed.\n\nIf you delete it, the app scans the collection again, but your lists are gone.";
+        }
+        Question {
+            text: "How do I add my own photos?";
+            answer: "Put them in the pictures folder inside _tcm-data, named after the Trainz id of the item: 1234_5.jpg. You find the id under Technical details. Then choose Look for new files.";
+        }
+        Question {
+            text: "Which keys can I use?";
+            answer: "Arrow keys: go through the items\nEnter: big picture\nCtrl+F: search\n\nIn the big picture:\nLeft and right: previous or next one\n+ and -: zoom in or out\n0: whole picture\nEsc: close";
+        }
+    }
+}
+
+export component AboutPage inherits Dialog {
+    title: "Trainz Collection Manager";
+    text: "Version " + Pages.version;
+    wide: 560px;
+    Words { text: "Browse Trainz addons with pictures and install them with every part they need."; }
+    Words { text: "Free and open source, under the GPL-3.0 licence. This is an unofficial program. It is not connected to Auran or N3V Games."; }
+    Words { text: "Addons belong to the people who made them. Some do not allow changes, so keep repaired copies for yourself."; }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        Button { text: "ITE Dojo on Discord"; icon: Icons.discord; clicked => { Pages.open-link("discord"); } }
+        Button { text: "Source on GitHub"; icon: Icons.github; clicked => { Pages.open-link("github"); } }
+    }
+    Heading { text: "Used in this program"; }
+    Words { text: "Slint for the screens, GPL-3.0. 7-Zip for opening archives, LGPL. Icons from Tabler, MIT."; }
+    HorizontalLayout {
+        alignment: start;
+        Button { text: "Copy details for a problem report"; clicked => { Pages.copy-report(); } }
+    }
+    Words { text: "by ITESaurabh"; color: Look.ink-dim; horizontal-alignment: center; }
+}

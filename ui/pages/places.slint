@@ -1,0 +1,134 @@
+// Choosing a collection or a game.
+import { Look, Icons, Icon } from "../look.slint";
+import { Pressable, Button } from "../widgets.slint";
+import { Dialog, Words } from "dialog.slint";
+import { Pages, Page, Place } from "pages.slint";
+
+component PlaceButton inherits Pressable {
+    in property <Place> place;
+    property <color> ink: place.current || root.hovered ? Look.on-amber : Look.ink;
+    property <color> dim: place.current || root.hovered ? Look.on-amber : place.bad ? Look.warn : Look.ink-dim;
+    label: place.name;
+    ring: 2px;
+    background: place.current || root.hovered ? Look.amber : Look.field;
+    VerticalLayout {
+        padding: 9px;
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 2px;
+        HorizontalLayout {
+            spacing: 12px;
+            Text { horizontal-stretch: 1; text: root.place.name; color: root.ink; font-size: 14px; font-weight: 700; overflow: elide; }
+            Text { text: root.place.note; color: root.dim; font-size: Look.small; }
+        }
+        Text { text: root.place.folder; color: root.dim; font-size: Look.small; overflow: elide; }
+    }
+}
+
+component Box inherits Rectangle {
+    border-width: 1px;
+    border-color: Look.edge;
+    VerticalLayout {
+        padding: 1px;
+        @children
+    }
+}
+
+export component CollectionsPage inherits Dialog {
+    title: "Collection";
+    text: "Addons are read from this folder. The addon files are never changed.";
+    wide: 560px;
+    Box {
+        for place in Pages.collections: PlaceButton {
+            place: place;
+            clicked => { Pages.use-collection(place.id); }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        Button { text: "Add a collection"; clicked => { Pages.open = Page.add-collection; } }
+        Button { text: "Look for new files"; clicked => { Pages.scan-again(); } }
+        if Pages.problems.length > 0: Button {
+            text: Pages.problems.length == 1 ? "1 file with a problem" : Pages.problems.length + " files with a problem";
+            clicked => { Pages.open = Page.problems; }
+        }
+    }
+}
+
+export component GamesPage inherits Dialog {
+    title: Pages.first-start ? "Which game do you use?" : "Game";
+    text: Pages.first-start
+        ? (Pages.games.length > 0 ? "These were found on this computer. You can change this later." : "No game was found on this computer. You can point to it, or go on without one.")
+        : "Each game keeps its own installed items.";
+    cancel: Pages.first-start ? "Decide later" : "Close";
+    wide: 560px;
+    Box {
+        for place in Pages.games: PlaceButton {
+            place: place;
+            clicked => { Pages.use-game(place.id); }
+        }
+        PlaceButton {
+            place: { name: "No game, save files to a folder", note: "", folder: "Browse, make lists and save addon files to a folder", current: false, bad: false, id: -1 };
+            clicked => { Pages.use-no-game(); }
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        Button { text: "Find another game"; clicked => { Pages.find-game(); } }
+    }
+}
+
+// A large button that also shows where to drop files
+component DropButton inherits Pressable {
+    in property <string> title;
+    in property <string> note;
+    label: title;
+    height: 180px;
+    border-width: 2px;
+    border-color: root.hovered ? Look.amber : Look.edge;
+    background: root.hovered ? #262200 : Look.field;
+    VerticalLayout {
+        alignment: center;
+        spacing: 5px;
+        Text { text: root.title; color: Look.ink; font-size: 18px; font-weight: 700; font-italic: true; horizontal-alignment: center; }
+        Text { text: root.note; color: Look.ink-dim; font-size: Look.text; horizontal-alignment: center; }
+    }
+}
+
+export component AddCollectionPage inherits Dialog {
+    title: "Add a collection";
+    text: "A collection is a folder with addons in it: .cdp files, addon folders or archives. It can be on another drive.";
+    cancel: "Cancel";
+    DropButton {
+        title: "Drop a folder here, or click to choose";
+        note: "Everything inside it is found, also in subfolders";
+        clicked => { Pages.find-collection(); }
+    }
+    Words {
+        text: "The app reads every addon once, and saves the pictures and lists in a folder called _tcm-data inside the collection. Any computer you open the collection on can use them. Your addon files are not changed.";
+        color: Look.ink-dim;
+    }
+}
+
+export component AddFilesPage inherits Dialog {
+    title: "Add addon files";
+    text: "They are copied into your collection. You see what is in them before anything is added.";
+    cancel: "Cancel";
+    DropButton {
+        title: "Drop files here, or click to choose";
+        note: ".cdp files, addon folders, or archives such as .zip, .rar and .7z";
+        clicked => { Pages.choose-files(); }
+    }
+}
+
+export component OpenListPage inherits Dialog {
+    title: "Open a shared list";
+    text: "A friend can send you a list instead of the addons themselves. You install the items from your own files.";
+    cancel: "Cancel";
+    DropButton {
+        title: "Drop a list here, or click to choose";
+        note: "A .txt file made with \"Share list\"";
+        clicked => { Pages.choose-list(); }
+    }
+}

@@ -1,0 +1,71 @@
+// What the pages show, and what happens when you press something on them.
+
+export enum Page {
+    none,
+    collections,
+    games,
+    add-collection,
+    add-files,
+    open-list,
+    result,                                      // what was found in added files or in a list
+    question,
+    problems,
+    settings,
+    help,
+    about,
+}
+
+// A folder you can choose or change
+export struct Place { id: int, name: string, folder: string, note: string, current: bool, bad: bool }
+
+// One line in the result of adding files or opening a list
+export struct Found { picture: image, name: string, note: string, state: string, good: bool, bad: bool }
+
+export global Pages {
+    in-out property <Page> open;
+
+    in property <[Place]> collections;
+    in property <[Place]> games;
+    in property <string> save-folder;
+    in property <bool> first-start;
+    in property <bool> is-windows: true;
+    in-out property <string> start-command;
+    in property <int> text-size-at;
+    in property <int> tile-size-at: 1;
+    in property <string> version;
+
+    in property <string> result-title;
+    in property <string> result-text;
+    in property <[Found]> result;
+    in property <string> result-tick;            // "Also install them", or empty
+    in-out property <bool> result-ticked: true;
+    in property <string> result-action;
+    in property <string> result-second;
+
+    in property <string> question-title;
+    in property <string> question-text;
+    in property <string> question-yes;
+    in property <string> question-no;
+
+    in property <[Found]> problems;
+
+    callback use-collection(int);
+    callback forget-collection(int);
+    callback find-collection();                  // opens the window for choosing a folder
+    callback use-game(int);
+    callback forget-game(int);
+    callback find-game();
+    callback use-no-game();
+    callback choose-save-folder();
+    callback set-start-command(string);
+    callback choose-files();
+    callback choose-list();
+    callback accept-result();
+    callback accept-result-second();
+    callback answer(bool);
+    callback scan-again();
+    callback set-text-size(int);
+    callback set-tile-size(int);
+    callback open-link(string);
+    callback copy-report();
+}

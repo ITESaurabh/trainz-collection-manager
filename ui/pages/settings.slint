@@ -1,0 +1,84 @@
+// The settings. Changes are saved right away.
+import { Look } from "../look.slint";
+import { Button, Segment, Field } from "../widgets.slint";
+import { Dialog, Heading, Words } from "dialog.slint";
+import { Pages, Page, Place } from "pages.slint";
+
+component PlaceLine inherits Rectangle {
+    in property <Place> place;
+    HorizontalLayout {
+        padding-top: 8px;
+        padding-bottom: 9px;
+        spacing: 16px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 1px;
+            Text { text: root.place.name; color: Look.ink; font-size: Look.text; font-weight: 700; }
+            if root.place.folder != "": Text { text: root.place.folder; color: Look.ink; font-size: Look.small; wrap: word-wrap; }
+            if root.place.note != "": Text { text: root.place.note; color: root.place.bad ? Look.warn : Look.ink-dim; font-size: Look.small; wrap: word-wrap; }
+        }
+        HorizontalLayout {
+            spacing: 7px;
+            VerticalLayout {
+                alignment: center;
+                @children
+            }
+        }
+    }
+    Rectangle { y: parent.height - 1px; height: 1px; background: Look.rule; }
+}
+
+export component SettingsPage inherits Dialog {
+    title: "Settings";
+    text: "Changes are saved right away.";
+    VerticalLayout {
+        Heading { text: "Games"; }
+        for place in Pages.games: PlaceLine {
+            place: place;
+            Button { text: "Take off the list"; clicked => { Pages.forget-game(place.id); } }
+        }
+        HorizontalLayout {
+            padding-top: 9px;
+            alignment: start;
+            Button { text: "Add a game"; clicked => { Pages.find-game(); } }
+        }
+        if !Pages.is-windows: PlaceLine {
+            place: { name: "Command that starts the game", folder: "", note: "For example: wine TRS2004.exe", current: false, bad: false, id: 0 };
+            Field {
+                width: 280px;
+                placeholder: "wine TRS2004.exe";
+                text: Pages.start-command;
+                edited(text) => { Pages.set-start-command(text); }
+            }
+        }
+
+        Heading { text: "Collections"; }
+        for place in Pages.collections: PlaceLine {
+            place: place;
+            Button { text: "Take off the list"; clicked => { Pages.forget-collection(place.id); } }
+        }
+        HorizontalLayout {
+            padding-top: 9px;
+            alignment: start;
+            Button { text: "Add a collection"; clicked => { Pages.open = Page.add-collection; } }
+        }
+
+        Heading { text: "Without a game"; }
+        PlaceLine {
+            place: { name: "Saved files go to", folder: Pages.save-folder == "" ? "No folder chosen yet" : Pages.save-folder, note: "", current: false, bad: false, id: 0 };
+            Button { text: "Change"; clicked => { Pages.choose-save-folder(); } }
+        }
+
+        Heading { text: "Display"; }
+        PlaceLine {
+            place: { name: "Text and buttons", folder: "", note: "", current: false, bad: false, id: 0 };
+            Segment { options: ["Normal", "Large", "Larger"]; current: Pages.text-size-at; picked(i) => { Pages.set-text-size(i); } }
+        }
+        PlaceLine {
+            place: { name: "Pictures in the list", folder: "", note: "", current: false, bad: false, id: 0 };
+            Segment { options: ["Small", "Medium", "Large"]; current: Pages.tile-size-at; picked(i) => { Pages.set-tile-size(i); } }
+        }
+        Words { text: "Taking something off the list never deletes anything on the disk."; color: Look.ink-dim; }
+    }
+}
