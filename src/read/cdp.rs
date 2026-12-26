@@ -5,6 +5,7 @@
 
 use std::collections::HashSet;
 
+use super::Visit;
 use super::config_text;
 use super::tags::{Tag, Value, read_tags};
 use crate::addon::{Addon, AddonFile, Contents};
@@ -12,6 +13,17 @@ use crate::error::{Error, Result};
 use crate::text;
 
 const HEADER_SIZE: usize = 16;
+
+pub(super) fn visit_addons(bytes: &[u8], place: &str, visit: &mut Visit) {
+    match read(bytes) {
+        Ok(addons) => {
+            for addon in addons {
+                visit(place, Ok(addon));
+            }
+        }
+        Err(error) => visit(place, Err(error)),
+    }
+}
 
 pub fn read(bytes: &[u8]) -> Result<Vec<Addon<'_>>> {
     if bytes.len() < HEADER_SIZE || !bytes.starts_with(b"ACS$") {
