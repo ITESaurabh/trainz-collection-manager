@@ -14,6 +14,36 @@ import { HelpPage, AboutPage } from "pages/help.slint";
 
 export { Header, Way, Side, Entry, Kind, Details, Pair, Version, Items, Row, Cell, Big, Pages, Page, Place, Found }
 
+// The bar between the details and the items. Drag it to change their heights,
+// double-click it for the normal height.
+component Splitter inherits Rectangle {
+    callback dragged(length);
+    callback released();
+    callback reset();
+    height: 9px;
+    background: Look.panel;
+    Rectangle {
+        height: touch.has-hover || touch.pressed ? 3px : 1px;
+        background: touch.has-hover || touch.pressed ? Look.amber : Look.rule;
+    }
+    Rectangle {
+        width: 46px;
+        height: 5px;
+        border-radius: 2px;
+        background: touch.has-hover || touch.pressed ? Look.amber : Look.edge;
+    }
+    touch := TouchArea {
+        mouse-cursor: ns-resize;
+        // The bar moves along with the mouse, so this is the step since the
+        // last time.
+        moved => { root.dragged(self.mouse-y - self.pressed-y); }
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.up) { root.released(); }
+        }
+        double-clicked => { root.reset(); }
+    }
+}
+
 component MenuLine inherits Pressable {
     in property <string> text;
     label: text;
@@ -35,6 +65,13 @@ export component AppWindow inherits Window {
     default-font-size: 13.5px;
 
     in-out property <bool> big-open;
+    in-out property <length> details-height;     // as the user dragged it, 0 for the normal height
+    property <length> normal-height: clamp(root.height * 0.45, 300px, 480px);
+    // Room for the name and the button above, and for one row of items below
+    property <length> lowest: 124px;
+    property <length> highest: max(root.lowest, root.height - 370px);
+    property <length> shown-height: clamp(root.details-height > 0 ? root.details-height : root.normal-height, root.lowest, root.highest);
+    callback details-resized();
     callback open-target-folder();
     callback big-changed();
     changed big-open => { root.big-changed(); }
@@ -82,8 +119,16 @@ export component AppWindow inherits Window {
                 VerticalLayout {
                     horizontal-stretch: 1;
                     if Details.shown && !Details.hidden: DetailsPane {
-                        height: clamp(root.height * 0.45, 300px, 480px);
+                        height: root.shown-height;
                         show-big => { root.big-open = true; }
+                    }
+                    if Details.shown && !Details.hidden: Splitter {
+                        dragged(by) => { root.details-height = clamp(root.shown-height + by, root.lowest, root.highest); }
+                        released => { root.details-resized(); }
+                        reset => {
+                            root.details-height = 0px;
+                            root.details-resized();
+                        }
                     }
                     items := ItemsPane { vertical-stretch: 1; }
                 }

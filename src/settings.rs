@@ -24,6 +24,8 @@ pub struct Settings {
     pub tile_size: usize,
     pub grouped: bool,
     pub as_list: bool,
+    /// Height of the details above the items. 0 for the normal height.
+    pub details_height: f32,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -53,6 +55,7 @@ impl Default for Settings {
             tile_size: 1,
             grouped: true,
             as_list: false,
+            details_height: 0.0,
         }
     }
 }

@@ -11,6 +11,14 @@ use crate::library::describe::part_name;
 use crate::library::item::Purpose;
 
 pub fn connect(app: &Rc<App>) {
+    app.window
+        .set_details_height(app.settings.borrow().details_height);
+    let this = app.clone();
+    app.window.on_details_resized(move || {
+        this.settings.borrow_mut().details_height = this.window.get_details_height();
+        this.save_settings();
+    });
+
     let details = app.window.global::<Details>();
     let this = app.clone();
     details.on_act(move || {
