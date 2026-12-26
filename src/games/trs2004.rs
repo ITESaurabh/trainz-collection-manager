@@ -38,18 +38,23 @@ impl Trs2004 {
             roots.push(home.join("Games"));
             roots.push(home);
         }
-        const PLACES: [&str; 7] = [
-            "TRS2004",
-            "Games/TRS2004",
-            "Auran/TRS2004",
-            "Program Files/Auran/TRS2004",
-            "Program Files (x86)/Auran/TRS2004",
-            "Program Files/TRS2004",
-            "Program Files (x86)/TRS2004",
+        const PLACES: [&[&str]; 7] = [
+            &[],
+            &["Games"],
+            &["Auran"],
+            &["Program Files"],
+            &["Program Files", "Auran"],
+            &["Program Files (x86)"],
+            &["Program Files (x86)", "Auran"],
         ];
-        let folders = roots
-            .iter()
-            .flat_map(|root| PLACES.map(|place| root.join(place)));
+        let folders = roots.iter().flat_map(|root| {
+            PLACES.map(|place| {
+                let folder = place
+                    .iter()
+                    .fold(root.clone(), |path, part| path.join(part));
+                folder.join("TRS2004")
+            })
+        });
         folders
             .filter_map(|folder| Trs2004::open(&folder).ok())
             .collect()
