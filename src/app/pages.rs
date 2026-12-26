@@ -4,8 +4,9 @@
 use std::process::Command;
 use std::rc::Rc;
 
+use slint::ComponentHandle;
 use slint::platform::WindowEvent;
-use slint::{ComponentHandle, Timer};
+use slint::winit_030::WinitWindowAccessor;
 
 use super::{App, Found, Page, Pages, items, model, places};
 use crate::settings::TEXT_SIZES;
@@ -93,10 +94,6 @@ pub fn connect(app: &Rc<App>) {
     pages.on_open_link(|name| open_outside(if name == "discord" { DISCORD } else { GITHUB }));
     let this = app.clone();
     pages.on_copy_report(move || copy_report(&this));
-
-    // The size of the text is only known once the window is there.
-    let this = app.clone();
-    Timer::single_shot(Default::default(), move || apply_text_size(&this));
 }
 
 pub fn show_settings(app: &App) {
@@ -112,13 +109,13 @@ pub fn show_settings(app: &App) {
 
 /// Larger text is the same as a screen with a higher resolution, so this tells
 /// the window that it is on one.
-fn apply_text_size(app: &App) {
+pub fn apply_text_size(app: &App) {
     let window = app.window.window();
-    if app.normal_scale.get() == 0.0 {
-        app.normal_scale.set(window.scale_factor());
-    }
+    let Some(normal) = window.with_winit_window(|window| window.scale_factor() as f32) else {
+        return;
+    };
     let larger = TEXT_SIZES[app.settings.borrow().text_size.min(2)];
-    let scale_factor = app.normal_scale.get() * larger;
+    let scale_factor = normal * larger;
     if (window.scale_factor() - scale_factor).abs() < 0.001 {
         return;
     }

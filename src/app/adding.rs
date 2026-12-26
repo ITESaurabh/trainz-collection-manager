@@ -1,14 +1,16 @@
 //! Adding addon files to the collection. You see what is in them first.
 
+use std::cell::RefCell;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::thread;
+use std::time::Duration;
 
-use slint::ComponentHandle;
 use slint::winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEvent};
+use slint::{ComponentHandle, Timer};
 
-use super::pages::{ResultPage, show_result};
+use super::pages::{ResultPage, apply_text_size, show_result};
 use super::{App, Found, Page, Pages, details, jobs, lists, on_ui, pictures, places, scanning};
 use crate::collection::Collection;
 use crate::error::Result;
@@ -41,17 +43,24 @@ pub fn connect(app: &Rc<App>) {
         }
     });
 
-    // Files dropped on the window arrive one by one.
-    let dropped: Rc<std::cell::RefCell<Vec<PathBuf>>> = Rc::default();
+    let dropped: Rc<RefCell<Vec<PathBuf>>> = Rc::default();
     let this = app.clone();
     app.window.window().on_winit_window_event(move |_, event| {
-        if let WindowEvent::DroppedFile(path) = event {
-            dropped.borrow_mut().push(path.clone());
-            let (this, dropped) = (this.clone(), dropped.clone());
-            slint::Timer::single_shot(std::time::Duration::from_millis(100), move || {
-                let paths: Vec<PathBuf> = dropped.borrow_mut().drain(..).collect();
-                files_dropped(&this, paths);
-            });
+        match event {
+            WindowEvent::DroppedFile(path) => {
+                // Files arrive one by one, so wait a moment for the others.
+                dropped.borrow_mut().push(path.clone());
+                let (this, dropped) = (this.clone(), dropped.clone());
+                Timer::single_shot(Duration::from_millis(100), move || {
+                    files_dropped(&this, dropped.take());
+                });
+            }
+            // The window is new, or it moved to another screen.
+            WindowEvent::ScaleFactorChanged { .. } | WindowEvent::Resized(_) => {
+                let this = this.clone();
+                Timer::single_shot(Duration::ZERO, move || apply_text_size(&this));
+            }
+            _ => {}
         }
         EventResult::Propagate
     });

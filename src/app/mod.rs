@@ -63,7 +63,6 @@ pub struct App {
     question: RefCell<Option<Action>>,
     /// What to do with the result page.
     result: RefCell<Option<pages::ResultPage>>,
-    normal_scale: cell::Cell<f32>,
 }
 
 type Action = Box<dyn FnOnce(&Rc<App>)>;
@@ -104,7 +103,6 @@ pub fn start() -> Result<Rc<App>, slint::PlatformError> {
         watched_game: Arc::default(),
         question: RefCell::default(),
         result: RefCell::default(),
-        normal_scale: cell::Cell::new(0.0),
     });
     APP.with(|slot| *slot.borrow_mut() = Some(app.clone()));
 
