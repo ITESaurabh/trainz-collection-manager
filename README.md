@@ -1,48 +1,91 @@
 # Trainz Collection Manager
 
-Shows the contents of a folder of Trainz addons and, later, installs them into
-the game. It is at an early stage: reading addons works, through a command line
-tool. There is no window yet.
+Shows a folder of Trainz addons with pictures, and installs them into TRS2004
+with every part they need. Your addon files are only read, never changed.
+
+- Reads `.cdp` files, open addon folders, and `.zip`, `.rar` and `.7z` archives,
+  without unpacking them first
+- Finds the wheels, cabs, sounds and other parts an item needs, also when a newer
+  item has replaced them
+- Removes items again, with the parts nothing else uses
+- Works without a game too: it can save an item and its parts to a folder
+- Runs on your own computer only. No account, and nothing is sent anywhere
+
+It is an unofficial program, not connected to Auran or N3V Games.
 
 ## Build and run
 
-1. Install Rust from <https://rustup.rs>.
+1. Install Rust from <https://rustup.rs>. On Linux you also need the packages
+   listed under "Linux" on <https://docs.slint.dev/latest/docs/slint/guide/platforms/desktop/>.
 2. Get 7-Zip from <https://7-zip.org>, which opens the archives. If it is
    installed on your computer, the app finds it. Otherwise make a folder `7-zip`
    in this project and put `7z.exe` and `7z.dll` in it (`7zz` on Linux and Mac).
-3. Run one of these in the project folder:
-
-```
-cargo run --bin tcm-cli -- list <path>              show every addon in a file, folder or archive
-cargo run --bin tcm-cli -- check <path>             read everything completely, write nothing
-cargo run --bin tcm-cli -- unpack <path> <folder>   write every addon as an open folder
-```
+3. Run `cargo run --release` in the project folder.
 
 `cargo test` runs the tests. `cargo clippy` points out common mistakes, and
-`cargo fmt` tidies up the layout of the code.
+`cargo fmt` tidies up the layout of the code. To give the app to somebody else on
+Windows, run `powershell -ExecutionPolicy Bypass -File package.ps1`. It makes a zip
+with everything in it.
 
-## Which file does what
+There is a command line tool as well, for testing. This shows what it can do:
+
+```
+cargo run --bin tcm-cli
+```
+
+## Changing how it looks
+
+The screens are in `ui`. They are plain text and need no knowledge of Rust. The
+"Slint" extension for VS Code shows them live while you edit.
 
 | To change this | Open this |
 |---|---|
-| The text of an error message | `src/error.rs` |
-| The commands of the command line tool | `src/bin/tcm-cli.rs` |
-| Which files and folders are searched for addons | `src/read/mod.rs` |
-| How `.cdp` files are read | `src/read/cdp.rs`, and `tags.rs` for the structure inside |
-| How `config.txt` is made from a `.cdp` | `src/read/config_text.rs` |
-| How open addon folders are read | `src/read/folder.rs` |
-| How addons are found in archives | `src/read/archive.rs` |
-| How 7-Zip is found and started | `src/read/seven_zip.rs` |
-| How the settings in `config.txt` are read | `src/config.rs` |
-| Which file names are refused as unsafe | `src/addon.rs` |
-| How an addon is written to disk | `src/unpack.rs` |
-| Letters such as "ö" in names | `src/text.rs` |
-| The compression used in `.cdp` files | `src/decompress/` |
+| Colours, text sizes, icons | `ui/look.slint` |
+| Buttons, fields, drop-down lists | `ui/widgets.slint` |
+| The bar at the top | `ui/header.slint` |
+| The menu on the left | `ui/side.slint` |
+| The selected item | `ui/details.slint` |
+| The pictures and the list | `ui/items.slint` |
+| The big picture | `ui/big-picture.slint` |
+| Settings, Help, About and the other pages | `ui/pages/` |
 
-Everything starts at `for_each_addon` in `src/read/mod.rs`. It finds out what it
-is looking at, lets one of the readers turn it into an `Addon`, and hands that
-over. The code that receives it does not need to know where it came from.
+## Changing what it does
+
+| To change this | Open this |
+|---|---|
+| What happens after a click | `src/app/`, one file for each part of the window |
+| The text of an error message | `src/error.rs` |
+| Searching, sorting, grouping | `src/browse.rs` |
+| The remarks about an item, such as "Repaired" | `src/collection.rs` |
+| In which menu entry and type an item belongs, its country and period | `src/library/describe.rs` |
+| Which picture an item gets | `src/library/pictures.rs` |
+| What is kept in `library.db` | `src/library/database.rs` |
+| How a collection is scanned | `src/library/scan.rs` |
+| How needed parts are found | `src/parts.rs` |
+| How missing parts are replaced | `src/repairs.rs` |
+| Installing and removing | `src/install/` |
+| Everything specific to TRS2004 | `src/games/trs2004.rs` |
+| How `.cdp` files, folders and archives are read | `src/read/` |
+| The compression used in `.cdp` files | `src/decompress/` |
+| What is remembered on this computer | `src/settings.rs` |
+
+`data/trs2004/built-in.txt` lists the items that come with the game.
+
+## The _tcm-data folder
+
+The app keeps everything about a collection in `_tcm-data` inside it, so the
+collection can move to another drive or computer. You can add three things there
+yourself:
+
+| File | What it does |
+|---|---|
+| `pictures/1234_5.jpg` | Your own photo of an item, named after its Trainz id. `.webp` and `.png` work too. `1234_5_map.jpg` is the map of a route |
+| `repairs.txt` | What to use for parts that cannot be found, one per line: `1234:5 \| hornsound \| <kuid:1234:6> \| <kuid:1234:7>` for the item, the setting, the missing part and the replacement |
+| `tested.txt` | What works in the game, one per line: `1234:5 \| 0 \| works` for the item, its version and the result. `left out` hides an item |
+
+After adding any of these, choose "Look for new files" in the app.
 
 ## Licence
 
-GPL-3.0, see `LICENSE`. 7-Zip is a separate program with its own licence.
+GPL-3.0, see `LICENSE`. 7-Zip is a separate program with its own licence. The
+icons are from Tabler, see `ui/icons/LICENCE.txt`.
