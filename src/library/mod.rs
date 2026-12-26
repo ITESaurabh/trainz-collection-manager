@@ -2,3 +2,4 @@
 
 pub mod describe;
 pub mod item;
+pub mod pictures;
