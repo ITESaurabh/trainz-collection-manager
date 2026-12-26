@@ -1,0 +1,135 @@
+// The window. It puts the parts from the other files in their place.
+import { Look, Icons } from "look.slint";
+import { Pressable } from "widgets.slint";
+import { HeaderBar, Header, Way } from "header.slint";
+import { SideMenu, Side, Entry, Kind } from "side.slint";
+import { DetailsPane, Details, Pair, Version } from "details.slint";
+import { ItemsPane, Items, Row, Cell } from "items.slint";
+import { BigPicture, Big } from "big-picture.slint";
+import { Pages, Page, Place, Found } from "pages/pages.slint";
+import { CollectionsPage, GamesPage, AddCollectionPage, AddFilesPage, OpenListPage } from "pages/places.slint";
+import { ResultPage, QuestionPage, ProblemsPage } from "pages/results.slint";
+import { SettingsPage } from "pages/settings.slint";
+import { HelpPage, AboutPage } from "pages/help.slint";
+
+export { Header, Way, Side, Entry, Kind, Details, Pair, Version, Items, Row, Cell, Big, Pages, Page, Place, Found }
+
+component MenuLine inherits Pressable {
+    in property <string> text;
+    label: text;
+    ring: 1px;
+    height: 32px;
+    background: self.hovered ? Look.amber : transparent;
+    Text { x: 18px; text: root.text; color: root.hovered ? Look.on-amber : Look.ink; font-size: 14px; }
+}
+
+export component AppWindow inherits Window {
+    title: "Trainz Collection Manager";
+    icon: @image-url("icon.png");
+    preferred-width: 1440px;
+    preferred-height: 874px;
+    min-width: 1100px;
+    min-height: 620px;
+    background: Look.ground;
+    default-font-family: "Arial";
+    default-font-size: 13.5px;
+
+    in-out property <bool> big-open;
+    callback open-target-folder();
+    callback big-changed();
+    changed big-open => { root.big-changed(); }
+
+    public function scroll-to(row: int) { items.scroll-to(row); }
+    public function scroll-to-top() { items.scroll-to-top(); }
+    // Slint can only copy from a text field, so there is one nobody sees.
+    public function copy-text(text: string) {
+        clipboard.text = text;
+        clipboard.select-all();
+        clipboard.copy();
+    }
+    clipboard := TextInput { visible: false; width: 0px; height: 0px; }
+
+    function close-page() {
+        // Closing a question is the same as answering no.
+        if (Pages.open == Page.question) { Pages.answer(false); }
+        Pages.open = Page.none;
+        keys.focus();
+    }
+
+    keys := FocusScope {
+        init => { self.focus(); }
+        key-pressed(event) => {
+            if (event.modifiers.control && event.text == "f") {
+                items.focus-search();
+                return accept;
+            }
+            if (event.text == Key.Return && Details.shown) {
+                root.big-open = true;
+                return accept;
+            }
+            return reject;
+        }
+        VerticalLayout {
+            x: 0;
+            y: 0;
+            width: root.width;
+            height: root.height;
+            HeaderBar { open-menu => { menu.show(); } }
+            HorizontalLayout {
+                vertical-stretch: 1;
+                SideMenu { }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    if Details.shown && !Details.hidden: DetailsPane {
+                        height: clamp(root.height * 0.45, 300px, 480px);
+                        show-big => { root.big-open = true; }
+                    }
+                    items := ItemsPane { vertical-stretch: 1; }
+                }
+            }
+        }
+    }
+
+    menu := PopupWindow {
+        x: 16px;
+        y: 92px;
+        width: 240px;
+        height: 32px * 6 + 24px;
+        Rectangle {
+            background: #202020;
+            border-width: 1px;
+            border-color: Look.edge;
+            VerticalLayout {
+                Rectangle { height: 3px; background: Look.amber-line; }
+                padding-bottom: 5px;
+                spacing: 0px;
+                MenuLine { text: "Add addon files"; clicked => { menu.close(); Pages.open = Page.add-files; } }
+                MenuLine { text: "Open a shared list"; clicked => { menu.close(); Pages.open = Page.open-list; } }
+                MenuLine { text: Header.saves-to-folder ? "Open folder with saved files" : "Open game folder"; clicked => { menu.close(); root.open-target-folder(); } }
+                Rectangle { height: 11px; Rectangle { height: 1px; background: #4a4a4a; } }
+                MenuLine { text: "Settings"; clicked => { menu.close(); Pages.open = Page.settings; } }
+                MenuLine { text: "Help"; clicked => { menu.close(); Pages.open = Page.help; } }
+                MenuLine { text: "About"; clicked => { menu.close(); Pages.open = Page.about; } }
+            }
+        }
+    }
+
+    if root.big-open: BigPicture {
+        close => {
+            root.big-open = false;
+            keys.focus();
+        }
+    }
+
+    if Pages.open == Page.collections: CollectionsPage { close => { root.close-page(); } }
+    if Pages.open == Page.games: GamesPage { close => { root.close-page(); } }
+    if Pages.open == Page.add-collection: AddCollectionPage { close => { root.close-page(); } }
+    if Pages.open == Page.add-files: AddFilesPage { close => { root.close-page(); } }
+    if Pages.open == Page.open-list: OpenListPage { close => { root.close-page(); } }
+    if Pages.open == Page.result: ResultPage { close => { root.close-page(); } }
+    if Pages.open == Page.question: QuestionPage { close => { root.close-page(); } }
+    if Pages.open == Page.problems: ProblemsPage { close => { root.close-page(); } }
+    if Pages.open == Page.settings: SettingsPage { close => { root.close-page(); } }
+    if Pages.open == Page.help: HelpPage { close => { root.close-page(); } }
+    if Pages.open == Page.about: AboutPage { close => { root.close-page(); } }
+}
