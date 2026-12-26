@@ -2,6 +2,7 @@
 
 use std::fmt;
 use std::io;
+use std::path::PathBuf;
 
 pub type Result<T> = std::result::Result<T, Error>;
 
@@ -15,6 +16,7 @@ pub enum Error {
     Damaged(&'static str),
     TooLarge,
     UnsafeName(String),
+    AlreadyThere(PathBuf),
     Io(io::Error),
 }
 
@@ -35,6 +37,7 @@ impl fmt::Display for Error {
                 f,
                 "Refused: it contains the file name \"{name}\", which could end up outside the addon's own folder."
             ),
+            Error::AlreadyThere(path) => write!(f, "{} already exists.", path.display()),
             Error::Io(error) => write!(f, "{error}"),
         }
     }
