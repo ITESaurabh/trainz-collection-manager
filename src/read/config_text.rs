@@ -68,13 +68,16 @@ fn write_quoted(text: &[u8], output: &mut Vec<u8>) {
     output.push(b'"');
 }
 
-/// The version is packed into the upper 7 bits of the user number. Negative
-/// user numbers belong to Auran's own items and have no version.
+/// Auran's own items have user numbers just below zero, and no version.
+const LOWEST_AURAN_USER: i32 = -1000;
+
+/// The version is packed into the upper 7 bits of the user number. With the
+/// highest version, 127, that makes the number negative as well.
 fn id_text(user: i32, item: i32) -> String {
-    if user < 0 {
+    if (LOWEST_AURAN_USER..0).contains(&user) {
         return format!("<kuid:{user}:{item}>");
     }
-    let version = user >> 25;
+    let version = user as u32 >> 25;
     let user = user & 0x01FF_FFFF;
     let item = item as u32;
     if version == 0 {
@@ -136,6 +139,8 @@ mod tests {
     fn ids_show_their_version() {
         assert_eq!(id_text(1234, 5), "<kuid:1234:5>");
         assert_eq!(id_text(1234 | 6 << 25, 5), "<kuid2:1234:5:6>");
+        let highest = (1234 | 127u32 << 25) as i32;
+        assert_eq!(id_text(highest, 5), "<kuid2:1234:5:127>");
         assert_eq!(id_text(-1, 5), "<kuid:-1:5>");
         assert_eq!(id_text(1234, -1), "<kuid:1234:4294967295>");
     }
