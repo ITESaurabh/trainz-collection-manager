@@ -243,7 +243,7 @@ export component DetailsPane inherits Rectangle {
                     clicked => { Details.act(); }
                 }
             }
-            HorizontalLayout {
+            if Details.is-installed || Details.tested != "": HorizontalLayout {
                 spacing: 5px;
                 if Details.is-installed: VerticalLayout {
                     alignment: start;

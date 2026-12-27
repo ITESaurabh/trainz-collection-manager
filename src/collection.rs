@@ -169,19 +169,19 @@ impl Collection {
         (missing.collect(), item.needs.len())
     }
 
-    /// "Works in TRS2004, tested in the game."
+    /// Good news about an item, or nothing. That nobody tested it is not worth
+    /// saying: most collections have no `tested.txt`.
     pub fn tested_text(&self, position: usize) -> &'static str {
         let item = self.item(position);
         if self.tested.of(item.id) == Some(Outcome::Works) {
             return "Works in TRS2004, tested in the game.";
         }
-        match item.section {
-            Section::Scenarios if self.missing(position).0.is_empty() => {
-                "Its route and every part are here. Not played through."
-            }
-            Section::Trains | Section::Routes | Section::Scenarios => "Not tested in the game.",
-            _ => "Files checked, not opened in the game.",
+        let parts = self.catalogue.parts_of(&[position], &self.repairs);
+        let is_repaired = !self.repaired_text(position).is_empty();
+        if item.needs.is_empty() || !parts.missing.is_empty() || is_repaired {
+            return "";
         }
+        "Every part it needs was found."
     }
 
     pub fn warnings(&self, position: usize) -> Vec<String> {

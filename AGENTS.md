@@ -29,8 +29,10 @@ are not committed.
 - TRS2004 makes a new list of its items when `Cache\world_cache_dispatcher.chump`
   is gone. The app deletes only that file. `PLAN.md` also changes `caching.txt`,
   which turned out not to be needed.
-- `data/trs2004/built-in.txt` comes from the caches of the game's own `.ja` files.
-  Do not add what is in somebody's downloads folder.
+- `data/trs2004/built-in.txt` comes from the caches of the game's own `.ja` files,
+  and from its `Engines` folder. Do not add what is in somebody's downloads folder.
+- Most people have only a collection, without `repairs.txt` or `tested.txt`. What
+  the app says about an item has to come from the addon files.
 - `repairs.txt` and `tested.txt` are read from `_tcm-data` in the collection. They
   are not in the repo, because they come from the owner's collection.
 - Larger text works by telling the window it is on a screen with a higher scale,
