@@ -3,12 +3,19 @@
 
 use std::fs;
 use std::io::{self, Read};
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdout, Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::thread::{self, JoinHandle};
 
 use crate::error::{Error, Result};
+
+/// Without this, Windows opens an empty black window for every archive. The
+/// number is from Microsoft's list of "process creation flags".
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// One file in an archive.
 #[derive(Clone, Debug, PartialEq)]
@@ -143,7 +150,10 @@ impl Stream {
 
 fn start(arguments: &[&str], archive: &Path) -> Result<Child> {
     for program in programs() {
-        let result = Command::new(program)
+        let mut command = Command::new(program);
+        #[cfg(windows)]
+        command.creation_flags(CREATE_NO_WINDOW);
+        let result = command
             .args(arguments)
             // Any password will do. Without one, 7-Zip asks and waits.
             .arg("-pnone")
