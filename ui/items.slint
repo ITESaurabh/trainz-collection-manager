@@ -43,6 +43,7 @@ export global Items {
 
     in property <string> empty-title;            // shown when there are no items
     in property <string> empty-text;
+    in property <bool> loading;                  // the first items are still being read
     in property <[string]> elsewhere;            // "Scenery (12)"
     in property <bool> can-clear;
     in property <bool> can-add-collection;
@@ -247,6 +248,7 @@ component Tools inherits VerticalLayout {
 }
 
 component Nothing inherits VerticalLayout {
+    vertical-stretch: 0;
     padding-top: 36px;
     alignment: start;
     spacing: 5px;
@@ -259,6 +261,37 @@ component Nothing inherits VerticalLayout {
         for place[i] in Items.elsewhere: Button { text: place; clicked => { Items.go-elsewhere(i); } }
         if Items.can-clear: Button { text: "Clear search and filters"; clicked => { Items.clear(); } }
         if Items.can-add-collection: Button { go: true; text: "Add a collection"; clicked => { Items.add-collection(); } }
+    }
+}
+
+// Empty plates where the items will be, with a light that moves across
+component Waiting inherits Rectangle {
+    in property <int> columns;
+    in property <length> tile;
+    in property <length> gap;
+    in property <length> row-height;
+    property <int> rows: ceil(self.height / root.row-height);
+    property <int> step;
+    clip: true;
+    Timer {
+        interval: 50ms;
+        running: true;
+        triggered => { root.step = mod(root.step + 1, 40); }
+    }
+    for i in root.rows * root.columns: plate := Rectangle {
+        property <int> across: mod(i, root.columns);
+        property <int> down: floor(i / root.columns);
+        property <float> glow: 0.5 + 0.5 * sin(360deg * (root.step / 40 - (self.across + self.down) / 8));
+        x: 14px + self.across * (root.tile + root.gap);
+        y: self.down * root.row-height;
+        width: root.tile;
+        height: root.row-height - (Items.as-list ? 4px : root.gap);
+        background: #2a2a2a.mix(#151515, self.glow);
+        if !Items.as-list: Rectangle {
+            y: parent.height - 44px;
+            height: 44px;
+            background: #3a3a3a.mix(#222222, plate.glow);
+        }
     }
 }
 
@@ -320,7 +353,17 @@ export component ItemsPane inherits Rectangle {
         area := Rectangle {
             vertical-stretch: 1;
             clip: true;
-            if Items.empty-title != "": Nothing { }
+            if Items.empty-title != "": VerticalLayout {
+                spacing: 24px;
+                Nothing { }
+                if Items.loading: Waiting {
+                    vertical-stretch: 1;
+                    columns: root.columns;
+                    tile: Items.as-list ? root.inner : root.tile;
+                    gap: root.gap;
+                    row-height: root.row-height;
+                }
+            }
             view := ListView {
                 y: Items.as-list ? 0px : 5px;
                 width: 100%;

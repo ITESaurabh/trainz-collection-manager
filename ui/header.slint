@@ -16,7 +16,7 @@ export global Header {
     in property <string> start-text: "Start";
     in property <bool> can-start;
     in property <Way> way;
-    in property <float> progress;                // 0 to 1
+    in property <float> progress;                // 0 to 1, or 0 if nobody knows yet
     in property <string> strong;                 // the first part of the message, in bold
     in property <string> message;
     in property <bool> can-cancel;
@@ -49,17 +49,29 @@ component End inherits Pressable {
 
 component Stripes inherits Rectangle {
     in property <float> progress;
+    in property <bool> moving;
     in property <color> unlit;
     property <int> count: floor(self.width / 20px);
+    // A light runs along the stripes, so that you can see the app is working
+    // even when the progress stands still. A few steps are past the end.
+    property <int> light;
     height: 14px;
     clip: true;
+    Timer {
+        interval: 60ms;
+        running: root.moving;
+        triggered => { root.light = mod(root.light + 1, root.count + 10); }
+    }
     for i in root.count: Path {
         x: i * 20px;
         width: 19px;
         height: 14px;
         viewbox-width: 19;
         viewbox-height: 14;
-        fill: root.progress > 0 && i <= root.progress * root.count ? #ffc400 : root.unlit;
+        property <bool> lit: root.progress > 0 && i <= root.progress * root.count;
+        property <float> glow: root.moving && i <= root.light ? max(0, 1 - (root.light - i) / 6) : 0;
+        property <color> lamp: self.lit ? #fff3c4 : root.progress > 0 ? #6b6b6b : #ffc400;
+        fill: self.lamp.mix(self.lit ? #ffc400 : root.unlit, self.glow);
         commands: "M 5 0 L 19 0 L 14 14 L 0 14 Z";
     }
 }
@@ -101,6 +113,7 @@ export component HeaderBar inherits Rectangle {
             spacing: 5px;
             Stripes {
                 progress: Header.progress;
+                moving: Header.way == Way.busy;
                 unlit: Header.way == Way.stopped ? #a32a1a : Header.way == Way.untested ? #5a4100 : #2c2c2c;
             }
             HorizontalLayout {

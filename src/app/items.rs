@@ -133,6 +133,9 @@ pub fn show(app: &Rc<App>) {
     items.set_as_list(settings.as_list);
     items.set_tile_width(TILE_SIZES[settings.tile_size.min(2)]);
 
+    let is_first_scan = app.collection().is_some() && app.scan.borrow().is_first();
+    items.set_loading(is_first_scan);
+
     let Some(collection) = app.collection() else {
         *app.found.borrow_mut() = Rc::default();
         items.set_heading("Trains".into());
@@ -156,7 +159,8 @@ pub fn show(app: &Rc<App>) {
 
     items.set_heading(heading(app, &query.view).into());
     items.set_heading_kind(query.kind.as_str().into());
-    items.set_summary(summary(app, &query.view, count, found.len()).into());
+    let summary = summary(app, &query.view, count, found.len());
+    items.set_summary(if is_first_scan { "" } else { &summary }.into());
     items.set_query(query.text.as_str().into());
     items.set_sort_at(
         Sort::ALL
@@ -338,6 +342,16 @@ fn show_why_empty(app: &Rc<App>, query: &Query) {
     } else if query.view == View::Installed {
         let title = format!("Nothing {} yet", app.past().to_lowercase());
         show_nothing(app, &title, "Pick something from Trains or Routes.");
+    } else if app
+        .collection()
+        .is_some_and(|collection| collection.catalogue.items.is_empty())
+    {
+        // The folder is empty, or reading it was cancelled.
+        show_nothing(
+            app,
+            "No addons here yet",
+            "To read this folder, click its name at the top and then \"Look for new files\".",
+        );
     } else {
         show_nothing(
             app,
