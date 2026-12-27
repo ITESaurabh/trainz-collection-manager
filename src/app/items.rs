@@ -133,20 +133,25 @@ pub fn show(app: &Rc<App>) {
     items.set_as_list(settings.as_list);
     items.set_tile_width(TILE_SIZES[settings.tile_size.min(2)]);
 
+    let is_opening = app.opening.borrow().is_some();
     let is_first_scan = app.collection().is_some() && app.scan.borrow().is_first();
-    items.set_loading(is_first_scan);
+    items.set_loading(is_opening || is_first_scan);
 
     let Some(collection) = app.collection() else {
         *app.found.borrow_mut() = Rc::default();
         items.set_heading("Trains".into());
         items.set_summary("".into());
         items.set_can_clear(false);
-        show_nothing(
-            app,
-            "No collection yet",
-            "Point the app to a folder with Trainz addons. Nothing in it is changed.",
-        );
-        items.set_can_add_collection(true);
+        if is_opening {
+            show_nothing(app, "Opening your collection", "");
+        } else {
+            show_nothing(
+                app,
+                "No collection yet",
+                "Point the app to a folder with Trainz addons. Nothing in it is changed.",
+            );
+        }
+        items.set_can_add_collection(!is_opening);
         show_rows(app);
         return;
     };

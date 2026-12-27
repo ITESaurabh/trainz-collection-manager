@@ -52,7 +52,12 @@ impl Collection {
 
     /// Reads everything again, for example after a scan.
     pub fn load(library: Rc<Library>) -> Result<Collection> {
-        let catalogue = Catalogue::new(library.database.items()?);
+        let items = library.database.items()?;
+        Collection::new(library, items)
+    }
+
+    pub fn new(library: Rc<Library>, items: Vec<Item>) -> Result<Collection> {
+        let catalogue = Catalogue::new(items);
         let mut collection = Collection {
             repairs: Repairs::read(&library.folder.repairs())?,
             tested: Tested::read(&library.folder.tested())?,

@@ -1,5 +1,12 @@
 # Changelog
 
+## [v1.0.1]
+
+### Fixed
+
+- Fixed the window only appearing after the whole collection was loaded. It now shows right away.
+- Fixed slow starts with large collections, most of all on hard disks.
+
 ## [v1.0.0]
 
 ### Added

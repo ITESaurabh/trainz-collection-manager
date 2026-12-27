@@ -25,6 +25,8 @@ pub struct Jobs {
     running: Option<Running>,
     /// The name of the item that is being removed.
     removing: Option<String>,
+    /// What is installed is not known yet.
+    pub is_reading: bool,
 }
 
 struct Running {
@@ -45,7 +47,7 @@ pub struct Status {
 
 impl Jobs {
     pub fn is_busy(&self) -> bool {
-        self.running.is_some() || self.removing.is_some()
+        self.running.is_some() || self.removing.is_some() || self.is_reading
     }
 
     pub fn is_waiting(&self, position: usize) -> bool {
@@ -452,16 +454,25 @@ pub fn use_destination(app: &Rc<App>, destination: Option<Destination>) {
     };
     *app.watched_game.lock().unwrap() = game;
     app.game_running.set(false);
-    let installed = destination
-        .as_ref()
-        .map(Installed::read)
-        .unwrap_or(Ok(Installed::default()));
-    *app.destination.borrow_mut() = destination;
-    match installed {
-        Ok(installed) => app.set_installed(installed),
-        Err(error) => {
-            app.set_installed(Installed::default());
-            *app.message.borrow_mut() = error.to_string();
-        }
-    }
+    app.set_installed(Installed::default());
+    *app.destination.borrow_mut() = destination.clone();
+    app.jobs.borrow_mut().is_reading = destination.is_some();
+    let Some(destination) = destination else {
+        return;
+    };
+    thread::spawn(move || {
+        let installed = Installed::read(&destination);
+        on_ui(move |app| {
+            if app.destination.borrow().as_ref() != Some(&destination) {
+                return; // another one was chosen in the meantime
+            }
+            app.jobs.borrow_mut().is_reading = false;
+            match installed {
+                Ok(installed) => app.set_installed(installed),
+                Err(error) => *app.message.borrow_mut() = error.to_string(),
+            }
+            start_next(app);
+            app.show_all();
+        });
+    });
 }

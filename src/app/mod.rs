@@ -20,6 +20,7 @@ mod scanning;
 mod side;
 
 use std::cell::{self, RefCell};
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -41,6 +42,8 @@ pub struct App {
     pub window: AppWindow,
     settings: RefCell<Settings>,
     collection: RefCell<Option<Rc<Collection>>>,
+    /// The folder of the collection that is being opened.
+    opening: RefCell<Option<PathBuf>>,
     destination: RefCell<Option<Destination>>,
     installed: RefCell<Installed>,
 
@@ -91,6 +94,7 @@ pub fn start() -> Result<Rc<App>, slint::PlatformError> {
         window: AppWindow::new()?,
         settings: RefCell::new(settings),
         collection: RefCell::default(),
+        opening: RefCell::default(),
         destination: RefCell::default(),
         installed: RefCell::default(),
         query: RefCell::new(query),

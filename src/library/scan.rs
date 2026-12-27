@@ -88,6 +88,7 @@ pub fn scan(
     database.commit()?;
 
     if !cancelled.load(Ordering::Relaxed) {
+        database.make_lists()?;
         update_photos(&database, &folder.pictures(), report, cancelled)?;
     }
     Ok(summary)
@@ -245,6 +246,10 @@ fn update_photos(
     cancelled: &AtomicBool,
 ) -> Result<()> {
     let photos = Photos::find(folder);
+    // The next step reads all small pictures, which takes long on a hard disk.
+    if photos.is_empty() {
+        return Ok(());
+    }
     let known: HashMap<i64, i64> = database.photo_dates()?.into_iter().collect();
     let mut to_make = Vec::new();
     for (key, id) in database.item_ids()? {

@@ -69,6 +69,21 @@ const TABLES: &str = "
     );
 ";
 
+/// Everything `items` reads, once more and close together. In the tables it is
+/// scattered between the pictures, and a hard disk needs a minute to collect it.
+const LISTS: &str = "
+    CREATE INDEX IF NOT EXISTS item_list ON item (
+        id, user, number, version, name, author, section, kind, country, period,
+        build, size, unpacked_size
+    );
+    CREATE INDEX IF NOT EXISTS need_list ON need (item, user, number, purpose);
+";
+const ITEMS: &str = "
+    SELECT id, user, number, version, name, author, section, kind, country, period,
+        build, size, unpacked_size
+    FROM item ORDER BY id";
+const NEEDS: &str = "SELECT item, user, number, purpose FROM need ORDER BY item";
+
 pub struct Database(Connection);
 
 /// A file the library knows already.
@@ -226,17 +241,19 @@ impl Database {
 
     // Reading
 
+    /// Only after a scan, because then the lists end up in one piece.
+    pub fn make_lists(&self) -> Result<()> {
+        Ok(self.0.execute_batch(LISTS)?)
+    }
+
     pub fn items(&self) -> Result<Vec<Item>> {
-        let mut query = self.0.prepare(
-            "SELECT id, user, number, version, name, author, section, kind, country, period,
-            build, size, unpacked_size FROM item ORDER BY id",
-        )?;
+        let mut query = self.0.prepare(ITEMS)?;
         let mut items = query
             .query_map([], read_item)?
             .collect::<rusqlite::Result<Vec<Item>>>()?;
 
         // Both tables are in the order of the items, so one pass is enough.
-        let mut query = self.0.prepare("SELECT * FROM need ORDER BY item")?;
+        let mut query = self.0.prepare(NEEDS)?;
         let mut rows = query.query([])?;
         let mut at = 0;
         while let Some(row) = rows.next()? {
@@ -361,4 +378,23 @@ fn read_id(row: &Row, first_column: usize) -> rusqlite::Result<ItemId> {
 fn position_of(items: &[Item], key: i64, start: usize) -> usize {
     let ahead = items[start..].iter().position(|item| item.key == key);
     start + ahead.unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn opening_reads_only_the_lists() {
+        let database = Database(Connection::open_in_memory().unwrap());
+        database.0.execute_batch(TABLES).unwrap();
+        database.make_lists().unwrap();
+        for (query, list) in [(ITEMS, "item_list"), (NEEDS, "need_list")] {
+            let plan: String = database
+                .0
+                .query_row(&format!("EXPLAIN QUERY PLAN {query}"), [], |row| row.get(3))
+                .unwrap();
+            assert!(plan.ends_with(&format!("COVERING INDEX {list}")), "{plan}");
+        }
+    }
 }

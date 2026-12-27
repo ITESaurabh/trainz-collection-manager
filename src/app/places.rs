@@ -2,15 +2,19 @@
 
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::thread;
 
 use slint::ComponentHandle;
 
-use super::{App, Found, Page, Pages, Place, items, jobs, model, scanning};
+use super::{App, Found, Page, Pages, Place, items, jobs, model, on_ui, scanning};
 use crate::browse::View;
 use crate::collection::Collection;
+use crate::error::Result;
 use crate::games::trs2004::Trs2004;
 use crate::install::Destination;
+use crate::library::Library;
 use crate::library::describe::Section;
+use crate::library::item::Item;
 use crate::settings::Target;
 
 pub fn connect(app: &Rc<App>) {
@@ -93,14 +97,38 @@ pub fn open_last_collection(app: &Rc<App>) {
     }
 }
 
+/// Reads the collection in the background: on a hard disk this can take long,
+/// and the window has to show up right away.
 pub fn open_collection(app: &Rc<App>, folder: &Path) {
+    if app.opening.borrow().as_deref() == Some(folder) {
+        return;
+    }
     jobs::cancel(app);
     app.scan.borrow().cancel();
     // The old one has to be let go first, in case it is the same one.
     app.set_collection(None);
-    app.selected.set(None);
+    app.pictures.use_database(None);
     *app.message.borrow_mut() = String::new();
-    match Collection::open(folder) {
+    *app.opening.borrow_mut() = Some(folder.to_path_buf());
+    items::open_view(app, View::Section(Section::Trains), "");
+
+    let folder = folder.to_path_buf();
+    thread::spawn(move || {
+        let result = Library::open(&folder).and_then(|library| {
+            let items = library.database.items()?;
+            Ok((library, items))
+        });
+        on_ui(move |app| opened(app, &folder, result));
+    });
+}
+
+fn opened(app: &Rc<App>, folder: &Path, result: Result<(Library, Vec<Item>)>) {
+    if app.opening.borrow().as_deref() != Some(folder) {
+        return; // another one was chosen in the meantime
+    }
+    app.opening.take();
+    let result = result.and_then(|(library, items)| Collection::new(Rc::new(library), items));
+    match result {
         Ok(collection) => {
             app.pictures
                 .use_database(Some(collection.library.folder.database()));
@@ -115,13 +143,10 @@ pub fn open_collection(app: &Rc<App>, folder: &Path) {
                 scanning::start(app);
             }
         }
-        Err(error) => {
-            app.pictures.use_database(None);
-            *app.message.borrow_mut() = error.to_string();
-        }
+        Err(error) => *app.message.borrow_mut() = error.to_string(),
     }
     show_problems(app);
-    items::open_view(app, View::Section(Section::Trains), "");
+    app.show_all();
 }
 
 pub fn add_collection(app: &Rc<App>, folder: &Path) {
@@ -138,6 +163,9 @@ pub fn add_collection(app: &Rc<App>, folder: &Path) {
 
 fn forget_collection(app: &Rc<App>, id: usize) {
     let folder = app.settings.borrow_mut().collections.remove(id);
+    app.opening
+        .borrow_mut()
+        .take_if(|opening| *opening == folder);
     if app.settings.borrow().collection.as_ref() == Some(&folder) {
         jobs::cancel(app);
         app.scan.borrow().cancel();

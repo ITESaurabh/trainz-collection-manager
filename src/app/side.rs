@@ -107,7 +107,7 @@ fn entry(
     if kinds.len() < 2 {
         kinds.clear(); // one type is no choice
     }
-    let is_first_scan = app.scan.borrow().is_first();
+    let is_loading = app.opening.borrow().is_some() || app.scan.borrow().is_first();
     let to_kind = |(name, count): (String, usize)| Kind {
         current: query.kind == name,
         name: name.into(),
@@ -117,7 +117,7 @@ fn entry(
         key: key.into(),
         title: title.into(),
         note: note.into(),
-        count: if is_first_scan {
+        count: if is_loading {
             "\u{2026}".into()
         } else {
             number(count).into()

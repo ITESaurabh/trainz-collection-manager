@@ -34,10 +34,11 @@ pub fn show(app: &Rc<App>) {
 
 fn show_ends(app: &Rc<App>) {
     let header = app.window.global::<Header>();
-    match app.collection() {
-        Some(collection) => {
-            let folder = &collection.library.folder.collection;
-            header.set_collection_name(places::name_of(folder).into());
+    let open = app.collection();
+    let open = open.map(|collection| collection.library.folder.collection.clone());
+    match open.or(app.opening.borrow().clone()) {
+        Some(folder) => {
+            header.set_collection_name(places::name_of(&folder).into());
             header.set_collection_folder(folder.display().to_string().into());
         }
         None => {
@@ -81,8 +82,23 @@ fn show_message(app: &Rc<App>) {
         header.set_can_cancel(cancel);
         header.set_can_dismiss(dismiss);
     };
+    if app.opening.borrow().is_some() {
+        set(Way::Busy, 0.0, "Opening your collection", "", false, false);
+        return;
+    }
     if let Some((text, done)) = app.scan.borrow().status() {
         set(Way::Busy, done, &text, "", true, false);
+        return;
+    }
+    if app.jobs.borrow().is_reading {
+        set(
+            Way::Busy,
+            0.0,
+            "Looking at what is installed",
+            "",
+            false,
+            false,
+        );
         return;
     }
     if let Some(status) = jobs::status(app) {

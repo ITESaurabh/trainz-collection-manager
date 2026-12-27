@@ -73,6 +73,10 @@ impl Photos {
         Photos(photos)
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
     pub fn of(&self, id: ItemId) -> Option<&Path> {
         let name = format!("{}_{}", id.user, id.number);
         self.0.get(&name).map(PathBuf::as_path)
