@@ -12,8 +12,9 @@ use crate::error::{Error, Result};
 use crate::id::{ItemId, VersionId};
 use crate::read::seven_zip::Entry;
 
-/// Goes up when the tables change. Older data is then scanned again.
-const DATA_VERSION: i32 = 1;
+/// Goes up when the tables change, or what `new_item.rs` finds for them. Older
+/// data is then scanned again.
+const DATA_VERSION: i32 = 2;
 
 const TABLES: &str = "
     CREATE TABLE file (

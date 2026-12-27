@@ -69,10 +69,15 @@ pub fn addon_id(addon: &Addon, config: &Config) -> Option<VersionId> {
 /// in the list of items this one replaces.
 pub fn needs(config: &Config, own_id: ItemId) -> Vec<Need> {
     let mut needs = Vec::new();
+    // The game shows a train without a motor also when these two are missing.
+    let has_motor = !matches!(config.value("engine"), "" | "0");
     for setting in &config.settings {
         let name = setting.name.to_lowercase();
         if name != "kuid" && name != "obsolete-table" {
-            let purpose = Purpose::of_setting(&name);
+            let purpose = match Purpose::of_setting(&name) {
+                Purpose::EngineSound | Purpose::Horn if !has_motor => Purpose::Other,
+                purpose => purpose,
+            };
             collect_needs(setting, purpose, &mut needs);
         }
     }
@@ -149,5 +154,18 @@ mod tests {
         let expected = [(2, Purpose::Wheels), (3, Purpose::Cab), (5, Purpose::Other)];
         assert_eq!(found, expected);
         assert_eq!(replaces(&config), [ItemId { user: 1, number: 6 }]);
+    }
+
+    #[test]
+    fn a_horn_only_matters_with_a_motor() {
+        let own_id = ItemId { user: 1, number: 1 };
+        for (engine, expected) in [
+            ("engine 1\n", Purpose::Horn),
+            ("engine 0\n", Purpose::Other),
+            ("", Purpose::Other),
+        ] {
+            let config = Config::parse(format!("{engine}hornsound <kuid:1:2>\n").as_bytes());
+            assert_eq!(needs(&config, own_id)[0].purpose, expected, "{engine}");
+        }
     }
 }

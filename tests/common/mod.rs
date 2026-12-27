@@ -28,7 +28,7 @@ pub fn collection(name: &str) -> PathBuf {
         &collection,
         "trains/kuid 100 1",
         "kuid <kuid:100:1>\nkind \"traincar\"\ncategory-class \"AS\"\nusername \"Class 24 green\"\n\
-        bogey <kuid:100:10>\nenginesound <kuid:-1:42003002>\nhornsound <kuid:100:99>\n",
+        engine 1\nbogey <kuid:100:10>\nenginesound <kuid:-1:42003002>\nhornsound <kuid:100:99>\n",
     );
     add_addon(
         &collection,

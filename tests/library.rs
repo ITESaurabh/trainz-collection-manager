@@ -9,7 +9,7 @@ use std::sync::atomic::AtomicBool;
 use tcm::browse::{self, Query, View};
 use tcm::collection::Collection;
 use tcm::error::Error;
-use tcm::id::VersionId;
+use tcm::id::{ItemId, VersionId};
 use tcm::library::Library;
 use tcm::library::describe::Section;
 use tcm::library::lists::{self, List};
@@ -94,6 +94,40 @@ fn versions_share_a_card_and_search_finds_them() {
         warnings[0].starts_with("Its horn could not be found"),
         "{warnings:?}"
     );
+}
+
+#[test]
+fn a_reskin_needs_the_model_it_paints() {
+    let folder = common::collection("reskin");
+    for (number, model) in [(3, "100:2"), (4, "100:97")] {
+        common::add_addon(
+            &folder,
+            &format!("trains/kuid 100 {number}"),
+            &format!(
+                "kuid <kuid:100:{number}>\nkind \"traincar\"\nusername \"Reskin {number}\"\n\
+                bogey <kuid:100:10>\nalias <kuid:{model}>\n"
+            ),
+        );
+    }
+    update(&folder);
+    let collection = Collection::open(&folder).unwrap();
+    let find = |number| {
+        collection
+            .position_of(ItemId { user: 100, number })
+            .unwrap()
+    };
+
+    assert!(collection.warnings(find(3)).is_empty());
+    assert_eq!(
+        collection.tested_text(find(3)),
+        "Every part it needs was found."
+    );
+    let warnings = collection.warnings(find(4));
+    assert!(
+        warnings[0].starts_with("Its 3D model could not be found"),
+        "{warnings:?}"
+    );
+    assert_eq!(collection.tested_text(find(4)), "");
 }
 
 #[test]

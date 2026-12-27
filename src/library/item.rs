@@ -37,9 +37,11 @@ pub struct Need {
 }
 
 /// What a needed item is for. TRS2004 does not show a train at all if one of
-/// the first five is missing.
+/// these is missing, except for `Other`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Purpose {
+    /// A reskin has no model of its own, only new paint for another one.
+    Model,
     Wheels,
     Cab,
     EngineSound,
@@ -52,6 +54,7 @@ impl Purpose {
     pub fn of_setting(name: &str) -> Purpose {
         let name = name.to_lowercase();
         match name.as_str() {
+            "alias" => Purpose::Model,
             "interior" => Purpose::Cab,
             "enginesound" => Purpose::EngineSound,
             "hornsound" => Purpose::Horn,
@@ -64,6 +67,7 @@ impl Purpose {
     /// How it is written in the database, and shown on the screen.
     pub fn text(self) -> &'static str {
         match self {
+            Purpose::Model => "3D model",
             Purpose::Wheels => "wheels",
             Purpose::Cab => "cab",
             Purpose::EngineSound => "engine sound",
@@ -75,6 +79,7 @@ impl Purpose {
 
     pub fn from_text(text: &str) -> Purpose {
         let all = [
+            Purpose::Model,
             Purpose::Wheels,
             Purpose::Cab,
             Purpose::EngineSound,
