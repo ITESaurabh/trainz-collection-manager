@@ -142,7 +142,7 @@ fn run(path: &str, mut job: impl FnMut(&Addon) -> Result<()>) -> ExitCode {
         eprintln!("{}: {error}", place.display());
     }
     for source in sources.found {
-        source.read(&mut |place, found| {
+        source.read(&|_| Next::Continue, &mut |place, found| {
             match found.and_then(|addon| job(&addon)) {
                 Ok(()) => addon_count += 1,
                 Err(error) => {

@@ -94,6 +94,10 @@ fn show_message(app: &Rc<App>) {
         set(way, status.done, &status.strong, &status.text, true, false);
         return;
     }
+    if app.is_looking_into_files.get() {
+        set(Way::Busy, 0.0, "Looking into the files", "", false, false);
+        return;
+    }
     let message = app.message.borrow();
     if !message.is_empty() {
         set(Way::Calm, 0.0, "", &message, false, true);

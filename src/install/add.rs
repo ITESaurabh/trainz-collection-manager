@@ -21,7 +21,7 @@ use crate::id::{ItemId, VersionId};
 use crate::library::database::Database;
 use crate::library::new_item::addon_id;
 use crate::parts::{Catalogue, Found, Parts};
-use crate::read::{Next, archive, cdp, folder, seven_zip::Entry};
+use crate::read::{Next, Opening, archive, cdp, folder, seven_zip::Entry};
 use crate::repairs::{self, Repair, Repairs};
 use crate::unpack::unpack;
 
@@ -29,6 +29,8 @@ use crate::unpack::unpack;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
     FindingParts,
+    /// How far 7-Zip is with that, in percent.
+    Opening(u32),
     Unpacking,
     Repairing,
     Copying,
@@ -191,6 +193,8 @@ impl Job {
                 continue;
             }
             let item = &self.items[number];
+            let ready = done.iter().filter(|&&done| done).count();
+            let ready = ready as f32 / self.items.len() as f32 * 0.9;
             // Items from the same file are read together, because opening a
             // large archive takes longer than reading a few items from it.
             let same_file: Vec<usize> = (number..self.items.len())
@@ -200,7 +204,14 @@ impl Job {
                 done[other] = true;
             }
             let items: Vec<&JobItem> = same_file.iter().map(|&other| &self.items[other]).collect();
-            read_items(&items, &mut unpack_one)?;
+            let opening = |percent| {
+                if cancelled.load(Ordering::Relaxed) {
+                    return Next::Stop;
+                }
+                report(Step::Opening(percent), ready);
+                Next::Continue
+            };
+            read_items(&items, &opening, &mut unpack_one)?;
         }
         Ok(folders)
     }
@@ -209,6 +220,7 @@ impl Job {
 /// Reads items that are all in the same .cdp, folder or archive.
 fn read_items(
     items: &[&JobItem],
+    opening: &Opening,
     unpack_one: &mut dyn FnMut(&JobItem, Addon) -> Result<()>,
 ) -> Result<()> {
     let file = &items[0].file;
@@ -230,7 +242,7 @@ fn read_items(
             }
         }
         let mut result = Ok(());
-        archive::read_some(file, wanted, &mut |_, found| {
+        archive::read_some(file, wanted, opening, &mut |_, found| {
             result = found.and_then(&mut handle);
             if result.is_ok() {
                 Next::Continue

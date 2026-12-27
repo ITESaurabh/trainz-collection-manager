@@ -58,6 +58,10 @@ pub enum Next {
 /// does not fit in memory.
 pub type Visit<'v> = dyn FnMut(&Place, Result<Addon>) -> Next + 'v;
 
+/// Called every now and then while 7-Zip opens an archive, with how far it is
+/// in percent.
+pub type Opening<'o> = dyn Fn(u32) -> Next + 'o;
+
 /// Everything below a folder that can hold addons, sorted by path.
 #[derive(Default)]
 pub struct Sources {
@@ -103,7 +107,7 @@ fn look_into(path: &Path, skip: &str, sources: &mut Sources) -> Result<()> {
 }
 
 impl Source {
-    pub fn read(&self, visit: &mut Visit) {
+    pub fn read(&self, opening: &Opening, visit: &mut Visit) {
         let result = match self.kind {
             SourceKind::Cdp => fs::read(&self.path).map_err(Error::Io).map(|bytes| {
                 cdp::visit_addons(&bytes, &Place::outside_archive(), visit);
@@ -111,7 +115,7 @@ impl Source {
             SourceKind::Folder => folder::read(&self.path).map(|addon| {
                 visit(&Place::outside_archive(), Ok(addon));
             }),
-            SourceKind::Archive => archive::read(&self.path, visit),
+            SourceKind::Archive => archive::read(&self.path, opening, visit),
         };
         if let Err(error) = result {
             visit(&Place::outside_archive(), Err(error));

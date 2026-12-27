@@ -22,6 +22,8 @@ mod side;
 use std::cell::{self, RefCell};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -53,6 +55,8 @@ pub struct App {
     pictures: pictures::Pictures,
     jobs: RefCell<jobs::Jobs>,
     scan: RefCell<scanning::Scan>,
+    /// Files that were dropped on the window are being read.
+    is_looking_into_files: cell::Cell<bool>,
     /// The last thing that happened, for the bar at the top.
     message: RefCell<String>,
     game_running: cell::Cell<bool>,
@@ -98,6 +102,7 @@ pub fn start() -> Result<Rc<App>, slint::PlatformError> {
         pictures: pictures::Pictures::default(),
         jobs: RefCell::default(),
         scan: RefCell::default(),
+        is_looking_into_files: cell::Cell::default(),
         message: RefCell::default(),
         game_running: cell::Cell::default(),
         watched_game: Arc::default(),
@@ -219,6 +224,14 @@ impl App {
     fn close(&self) {
         self.jobs.borrow().cancel();
         self.scan.borrow().cancel();
+        // 7-Zip would go on without the app and keep the disk busy. This takes
+        // a moment, but a disk that hangs must not keep the app open.
+        let give_up = Instant::now() + Duration::from_secs(3);
+        while (self.jobs.borrow().is_working() || self.scan.borrow().is_working())
+            && Instant::now() < give_up
+        {
+            thread::sleep(Duration::from_millis(20));
+        }
         APP.with(|slot| slot.borrow_mut().take());
     }
 }

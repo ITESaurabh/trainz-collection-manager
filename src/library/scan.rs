@@ -20,6 +20,9 @@ use crate::read::{Next, Source, find_sources};
 #[derive(Clone, Debug)]
 pub enum Progress {
     LookingForFiles,
+    /// How far 7-Zip is with opening archives, in percent, and the part of all
+    /// the work that is done, from 0 to 1.
+    Opening(u32, f32),
     /// Part of the work that is done, from 0 to 1, and addons read so far.
     Reading(f32, usize),
     Pictures(f32),
@@ -34,6 +37,7 @@ pub struct Summary {
 
 /// What the reading threads send to the one that writes the database.
 enum Message {
+    Opening(usize, u32),
     Item(usize, Box<NewItem>, f32),
     Problem(usize, String),
     Finished(usize),
@@ -77,6 +81,9 @@ pub fn scan(
     for file in known.values() {
         database.delete_file(file.id)?;
         summary.files_gone += 1;
+    }
+    if !to_read.is_empty() {
+        report(Progress::Reading(0.0, 0));
     }
     read_sources(&database, &to_read, report, cancelled, &mut summary)?;
     database.commit()?;
@@ -125,7 +132,14 @@ fn read_source(
     sender: &SyncSender<Message>,
     cancelled: &AtomicBool,
 ) {
-    source.read(&mut |place, found| {
+    let opening = |percent| {
+        let message = Message::Opening(number, percent);
+        if cancelled.load(Ordering::Relaxed) || sender.send(message).is_err() {
+            return Next::Stop;
+        }
+        Next::Continue
+    };
+    source.read(&opening, &mut |place, found| {
         let item = found.and_then(|addon| NewItem::from_addon(&addon, place));
         let message = match item {
             Ok(item) => Message::Item(number, Box::new(item), place.done),
@@ -154,6 +168,8 @@ fn write_items(
 ) -> Result<()> {
     struct Open {
         file: i64,
+        /// In percent, and `None` for a file that is open.
+        opening: Option<u32>,
         done: f32,
         problems: Vec<String>,
     }
@@ -165,20 +181,24 @@ fn write_items(
 
     for message in receiver {
         let number = match &message {
-            Message::Item(number, ..) | Message::Problem(number, _) | Message::Finished(number) => {
-                *number
-            }
+            Message::Opening(number, _)
+            | Message::Item(number, ..)
+            | Message::Problem(number, _)
+            | Message::Finished(number) => *number,
         };
         let (path, source) = &sources[number];
         if let Entry::Vacant(place) = open.entry(number) {
             place.insert(Open {
                 file: database.start_file(path)?,
+                opening: None,
                 done: 0.0,
                 problems: Vec::new(),
             });
         }
         let state = open.get_mut(&number).expect("added just above");
+        state.opening = None;
         match message {
+            Message::Opening(_, percent) => state.opening = Some(percent),
             Message::Item(_, item, done) => {
                 database.insert_item(state.file, &item)?;
                 state.done = done;
@@ -196,12 +216,18 @@ fn write_items(
 
         if last_report.elapsed() > Duration::from_millis(100) {
             last_report = Instant::now();
-            let partly: f32 = open
-                .iter()
-                .map(|(number, state)| sources[*number].1.size as f32 * state.done)
-                .sum();
-            let done = (finished_size as f32 + partly) / total.max(1) as f32;
-            report(Progress::Reading(done, summary.addons_read));
+            let sum = |part: fn(&Open) -> f32| -> f32 {
+                let size = |number: usize| sources[number].1.size as f32;
+                open.iter().map(|(&at, state)| size(at) * part(state)).sum()
+            };
+            let done = (finished_size as f32 + sum(|state| state.done)) / total.max(1) as f32;
+            if !open.is_empty() && open.values().all(|state| state.opening.is_some()) {
+                let opened = sum(|state| state.opening.unwrap_or(0) as f32);
+                let percent = opened / sum(|_| 1.0).max(1.0);
+                report(Progress::Opening(percent as u32, done));
+            } else {
+                report(Progress::Reading(done, summary.addons_read));
+            }
         }
         if last_save.elapsed() > Duration::from_secs(5) {
             last_save = Instant::now();

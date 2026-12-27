@@ -2,14 +2,18 @@
 //! its RAR code has a licence condition that does not fit the GPL.
 
 use std::fs;
-use std::io::{self, Read};
+use std::io::{self, BufRead, BufReader, Read};
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdout, Command, Stdio};
+use std::process::{Child, ChildStderr, ChildStdout, Command, Stdio};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::mpsc::channel;
 use std::thread::{self, JoinHandle};
+use std::time::Duration;
 
+use super::{Next, Opening};
 use crate::error::{Error, Result};
 
 /// Without this, Windows opens an empty black window for every archive. The
@@ -48,13 +52,17 @@ impl Entry {
 }
 
 /// Lists the files in the order in which `Stream` delivers them.
-pub fn list(archive: &Path) -> Result<Vec<Entry>> {
-    let output = start(&["l", "-slt", "-ba", "-sccUTF-8"], archive)?.wait_with_output()?;
-    let entries = parse_listing(&String::from_utf8_lossy(&output.stdout))?;
+pub fn list(archive: &Path, opening: &Opening) -> Result<Vec<Entry>> {
+    let arguments = ["l", "-slt", "-ba", "-sccUTF-8"];
+    let mut stream = Stream::start(&arguments, archive, None, opening)?;
+    let mut listing = Vec::new();
+    stream.output.read_to_end(&mut listing)?;
+    let result = stream.finish();
+    let entries = parse_listing(&String::from_utf8_lossy(&listing))?;
     // An archive that is cut off can still have readable files at the start.
-    // `Stream::finish` reports the damage in that case.
-    if entries.is_empty() && !output.status.success() {
-        return Err(archive_error(&output.stderr));
+    // Reading them reports the damage in that case.
+    if entries.is_empty() {
+        result?;
     }
     Ok(entries)
 }
@@ -63,19 +71,19 @@ pub fn list(archive: &Path) -> Result<Vec<Entry>> {
 /// them as one long stream, so each file has to be read or skipped in turn.
 pub struct Stream {
     process: Child,
-    output: ChildStdout,
+    output: BufReader<ChildStdout>,
     messages: JoinHandle<Vec<u8>>,
     /// The file with the names of the wanted entries.
     list: Option<PathBuf>,
 }
 
 impl Stream {
-    pub fn open(archive: &Path) -> Result<Stream> {
-        Stream::start(&[], archive, None)
+    pub fn open(archive: &Path, opening: &Opening) -> Result<Stream> {
+        Stream::start(&["e", "-so", "-bsp2"], archive, None, opening)
     }
 
     /// Delivers only these entries.
-    pub fn open_some(archive: &Path, entries: &[Entry]) -> Result<Stream> {
+    pub fn open_some(archive: &Path, entries: &[Entry], opening: &Opening) -> Result<Stream> {
         // In a file, because a command line has a limited length.
         static NUMBER: AtomicU32 = AtomicU32::new(0);
         let number = NUMBER.fetch_add(1, Ordering::Relaxed);
@@ -84,27 +92,54 @@ impl Stream {
         let paths: Vec<&str> = entries.iter().map(|entry| entry.path.as_str()).collect();
         fs::write(&list, paths.join("\n"))?;
         let include = format!("-i@{}", list.display());
-        Stream::start(&["-spd", "-scsUTF-8", &include], archive, Some(list))
+        let arguments = ["e", "-so", "-bsp2", "-spd", "-scsUTF-8", &include];
+        Stream::start(&arguments, archive, Some(list), opening)
     }
 
-    fn start(arguments: &[&str], archive: &Path, list: Option<PathBuf>) -> Result<Stream> {
-        let arguments = [&["e", "-so", "-bd"], arguments].concat();
-        let mut process = start(&arguments, archive)?;
+    fn start(
+        arguments: &[&str],
+        archive: &Path,
+        list: Option<PathBuf>,
+        opening: &Opening,
+    ) -> Result<Stream> {
+        let mut process = start(arguments, archive)?;
         let output = process.stdout.take().expect("stdout is piped");
-        let mut errors = process.stderr.take().expect("stderr is piped");
+        let errors = process.stderr.take().expect("stderr is piped");
         // Read in the background: 7-Zip stops and waits if nobody takes its
         // messages.
-        let messages = thread::spawn(move || {
-            let mut bytes = Vec::new();
-            let _ = errors.read_to_end(&mut bytes);
-            bytes
+        let percent = Arc::new(AtomicU32::new(0));
+        let to_update = percent.clone();
+        let messages = thread::spawn(move || read_messages(errors, &to_update));
+
+        // The first output only comes when 7-Zip has gone through the whole
+        // archive. For a large one on a slow disk that takes minutes.
+        let (sender, first_output) = channel();
+        thread::spawn(move || {
+            let mut output = BufReader::new(output);
+            let _ = output.fill_buf();
+            let _ = sender.send(output);
         });
-        Ok(Stream {
+        let mut is_cancelled = false;
+        let output = loop {
+            if let Ok(output) = first_output.recv_timeout(Duration::from_millis(100)) {
+                break output;
+            }
+            if !is_cancelled && opening(percent.load(Ordering::Relaxed)) == Next::Stop {
+                is_cancelled = true;
+                process.kill()?;
+            }
+        };
+        let stream = Stream {
             process,
             output,
             messages,
             list,
-        })
+        };
+        if is_cancelled {
+            let _ = stream.finish();
+            return Err(Error::Cancelled);
+        }
+        Ok(stream)
     }
 
     /// Returns `None` if the file is damaged.
@@ -224,13 +259,57 @@ fn parse_listing(listing: &str) -> Result<Vec<Entry>> {
     Ok(entries)
 }
 
+/// Returns everything 7-Zip reports, and keeps `percent` up to date while it
+/// opens the archive.
+fn read_messages(mut errors: ChildStderr, percent: &AtomicU32) -> Vec<u8> {
+    let mut messages = Vec::new();
+    let mut part = [0; 1000];
+    while let Ok(size @ 1..) = errors.read(&mut part) {
+        if let Some(new) = opening_percent(&String::from_utf8_lossy(&part[..size])) {
+            percent.fetch_max(new, Ordering::Relaxed);
+        }
+        messages.extend(&part[..size]);
+    }
+    messages
+}
+
+/// 7-Zip goes back to the start of the line to write over its last progress.
+const BACK: [char; 2] = ['\r', '\u{8}'];
+
+/// "40% 406016 Open" is 40.
+fn opening_percent(messages: &str) -> Option<u32> {
+    let mut lines = messages.rsplit(BACK).map(str::trim);
+    let line = lines.find(|line| line.ends_with(" Open"))?;
+    line.split_once('%')?.0.parse().ok()
+}
+
 /// Keeps the first line that says what is wrong.
 fn archive_error(messages: &[u8]) -> Error {
     let messages = String::from_utf8_lossy(messages);
     let message = messages
         .lines()
-        .map(str::trim)
+        .map(|line| line.rsplit(BACK).next().unwrap_or(line).trim())
         .find(|line| !line.is_empty() && *line != "ERRORS:")
         .unwrap_or("no reason given");
     Error::Archive(message.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn progress_is_not_mistaken_for_a_problem() {
+        let messages = "  0M Scan\r         \r 40% 406016 Open\r     \r";
+        assert_eq!(opening_percent(messages), Some(40));
+        assert_eq!(opening_percent(" 93% 5 - body/x.txt\r"), None);
+
+        let messages =
+            format!("{messages}  0%\r    \rERROR: Data Error : x.txt\r\n 93% 5 - x.txt\r");
+        let error = archive_error(messages.as_bytes()).to_string();
+        assert!(
+            error.ends_with("7-Zip says: ERROR: Data Error : x.txt"),
+            "{error}"
+        );
+    }
 }

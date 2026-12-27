@@ -13,7 +13,7 @@ use tcm::read::{Next, archive, find_sources};
 fn read(archive: &str) -> Vec<String> {
     let path = Path::new("tests/archives").join(archive);
     let mut lines = Vec::new();
-    find_sources(&path, "").found[0].read(&mut |_, found| {
+    find_sources(&path, "").found[0].read(&|_| Next::Continue, &mut |_, found| {
         lines.push(describe(found));
         Next::Continue
     });
@@ -81,7 +81,7 @@ fn single_addons_can_be_read_again() {
     for name in ["sample.zip", "sample.7z", "sample.rar"] {
         let path = Path::new("tests/archives").join(name);
         let mut places = Vec::new();
-        find_sources(&path, "").found[0].read(&mut |place, _| {
+        find_sources(&path, "").found[0].read(&|_| Next::Continue, &mut |place, _| {
             // The way through text is how the library stores them.
             let lines = place.entries.iter().map(|entry| entry.to_line());
             let entries = lines.map(|line| Entry::from_line(&line).unwrap());
@@ -91,10 +91,15 @@ fn single_addons_can_be_read_again() {
         for (place, expected) in [("packed.cdp", PACKED), ("stuff/kuid 1 2", OPEN)] {
             let wanted = places.iter().filter(|(path, _)| path == place).cloned();
             let mut lines = Vec::new();
-            archive::read_some(&path, wanted.collect(), &mut |_, found| {
-                lines.push(describe(found));
-                Next::Continue
-            })
+            archive::read_some(
+                &path,
+                wanted.collect(),
+                &|_| Next::Continue,
+                &mut |_, found| {
+                    lines.push(describe(found));
+                    Next::Continue
+                },
+            )
             .unwrap();
             assert_eq!(lines, [expected], "{name}");
         }

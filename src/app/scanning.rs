@@ -3,7 +3,7 @@
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::thread;
+use std::thread::{self, JoinHandle};
 
 use super::{App, header, on_ui, places};
 use crate::collection::Collection;
@@ -22,6 +22,7 @@ pub struct Scan {
 }
 
 struct Running {
+    thread: JoinHandle<()>,
     cancelled: Arc<AtomicBool>,
     progress: Progress,
     /// Nothing is in the library yet.
@@ -41,16 +42,26 @@ impl Scan {
         }
     }
 
+    /// Also true for a moment after `cancel`.
+    pub fn is_working(&self) -> bool {
+        self.running
+            .as_ref()
+            .is_some_and(|running| !running.thread.is_finished())
+    }
+
     /// Text and progress for the bar at the top. A quick check of a collection
     /// that did not change stays silent.
     pub fn status(&self) -> Option<(String, f32)> {
         match &self.running.as_ref()?.progress {
-            Progress::LookingForFiles if self.is_first() => {
-                Some(("Looking for files".into(), 0.02))
-            }
+            Progress::LookingForFiles if self.is_first() => Some(("Looking for files".into(), 0.0)),
             Progress::LookingForFiles => None,
+            Progress::Opening(percent, done) => {
+                Some((format!("Opening your archives: {percent}%"), done * 0.95))
+            }
             Progress::Reading(done, count) => {
-                let text = format!("Reading your addons: {} so far", format::number(*count));
+                let percent = (done * 100.0) as u32;
+                let count = format::number(*count);
+                let text = format!("Reading your addons: {percent}%, {count} so far");
                 Some((text, done * 0.95))
             }
             Progress::Pictures(done) => Some(("Making small pictures".into(), 0.95 + done * 0.05)),
@@ -67,19 +78,15 @@ pub fn start_then(app: &Rc<App>, after: Option<AfterScan>) {
         return;
     };
     app.scan.borrow().cancel();
+    let before = app.scan.take().running.map(|running| running.thread);
     let cancelled = Arc::new(AtomicBool::new(false));
-    *app.scan.borrow_mut() = Scan {
-        running: Some(Running {
-            cancelled: cancelled.clone(),
-            progress: Progress::LookingForFiles,
-            is_first: collection.catalogue.items.is_empty(),
-        }),
-        after,
-    };
-    header::show(app);
-
+    let to_cancel = cancelled.clone();
     let folder = collection.library.folder.clone();
-    thread::spawn(move || {
+    let thread = thread::spawn(move || {
+        // Two scans cannot write to the same library.
+        if let Some(before) = before {
+            let _ = before.join();
+        }
         let report = |progress: Progress| {
             let cancelled = cancelled.clone();
             on_ui(move |app| {
@@ -94,6 +101,21 @@ pub fn start_then(app: &Rc<App>, after: Option<AfterScan>) {
         let result = scan(&folder, &report, &cancelled);
         on_ui(move |app| finished(app, &cancelled, result));
     });
+    let is_first = collection.catalogue.items.is_empty();
+    *app.scan.borrow_mut() = Scan {
+        running: Some(Running {
+            thread,
+            cancelled: to_cancel,
+            progress: Progress::LookingForFiles,
+            is_first,
+        }),
+        after,
+    };
+    if is_first {
+        app.show_all();
+    } else {
+        header::show(app);
+    }
 }
 
 fn finished(app: &Rc<App>, cancelled: &Arc<AtomicBool>, result: Result<Summary>) {

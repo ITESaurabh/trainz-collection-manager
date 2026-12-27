@@ -8,7 +8,7 @@ use std::path::Path;
 
 use super::folder::is_config;
 use super::seven_zip::{self, Entry};
-use super::{Next, Place, Visit, cdp, is_cdp};
+use super::{Next, Opening, Place, Visit, cdp, is_cdp};
 use crate::addon::{Addon, AddonFile, Contents, MAX_SIZE};
 use crate::error::{Error, Result};
 
@@ -23,8 +23,18 @@ struct Group {
 }
 
 /// Reads all addons.
-pub fn read(archive: &Path, visit: &mut Visit) -> Result<()> {
-    let entries = seven_zip::list(archive)?;
+pub fn read(archive: &Path, opening: &Opening, visit: &mut Visit) -> Result<()> {
+    // The list comes second, because 7-Zip does not tell how far it is with
+    // that. It is quick by then: the system still has what 7-Zip needs from
+    // the disk in memory.
+    let stream = seven_zip::Stream::open(archive, opening)?;
+    let entries = match seven_zip::list(archive, &|_| opening(100)) {
+        Ok(entries) => entries,
+        Err(error) => {
+            let _ = stream.stop();
+            return Err(error);
+        }
+    };
     let addon_folders = find_addon_folders(&entries);
 
     let mut groups: HashMap<String, Group> = HashMap::new();
@@ -35,7 +45,6 @@ pub fn read(archive: &Path, visit: &mut Visit) -> Result<()> {
             group.entries.push(entry.clone());
         }
     }
-    let stream = seven_zip::Stream::open(archive)?;
     read_stream(archive, &entries, stream, groups, visit)
 }
 
@@ -44,6 +53,7 @@ pub fn read(archive: &Path, visit: &mut Visit) -> Result<()> {
 pub fn read_some(
     archive: &Path,
     wanted: Vec<(String, Vec<Entry>)>,
+    opening: &Opening,
     visit: &mut Visit,
 ) -> Result<()> {
     let mut groups: HashMap<String, Group> = HashMap::new();
@@ -64,7 +74,7 @@ pub fn read_some(
         .collect();
     // 7-Zip delivers files in the order of the archive, whatever we ask for.
     entries.sort_by_key(|entry| entry.position);
-    let stream = seven_zip::Stream::open_some(archive, &entries)?;
+    let stream = seven_zip::Stream::open_some(archive, &entries, opening)?;
     read_stream(archive, &entries, stream, groups, visit)
 }
 

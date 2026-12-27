@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::thread;
+use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use super::{App, details, header, items, on_ui, places, side};
@@ -27,6 +27,7 @@ pub struct Jobs {
 }
 
 struct Running {
+    thread: JoinHandle<()>,
     step: Step,
     done: f32,
     parts: usize,
@@ -54,9 +55,16 @@ impl Jobs {
     pub fn state_of(&self, position: usize) -> Option<String> {
         let is_first = self.queue.front() == Some(&position);
         match &self.running {
-            Some(running) if is_first => Some(step_text(running.step).to_string()),
+            Some(running) if is_first => Some(step_text(running.step)),
             _ => self.is_waiting(position).then(|| "Waiting".to_string()),
         }
+    }
+
+    /// Also true for a moment after `cancel`.
+    pub fn is_working(&self) -> bool {
+        self.running
+            .as_ref()
+            .is_some_and(|running| !running.thread.is_finished())
     }
 
     pub fn cancel(&self) {
@@ -66,12 +74,13 @@ impl Jobs {
     }
 }
 
-fn step_text(step: Step) -> &'static str {
+fn step_text(step: Step) -> String {
     match step {
-        Step::FindingParts => "Finding parts",
-        Step::Unpacking => "Unpacking",
-        Step::Repairing => "Repairing",
-        Step::Copying => "Copying to the game",
+        Step::FindingParts => "Finding parts".into(),
+        Step::Opening(percent) => format!("Opening the archive ({percent}%)"),
+        Step::Unpacking => "Unpacking".into(),
+        Step::Repairing => "Repairing".into(),
+        Step::Copying => "Copying to the game".into(),
     }
 }
 
@@ -89,7 +98,7 @@ pub fn status(app: &App) -> Option<Status> {
     if let Some(name) = &jobs.removing {
         return Some(Status {
             is_blocked: false,
-            done: 0.5,
+            done: 0.0,
             strong: "Removing:".into(),
             text: name.clone(),
         });
@@ -114,7 +123,7 @@ pub fn status(app: &App) -> Option<Status> {
     }
     Some(Status {
         is_blocked: false,
-        done: running.done.max(0.02),
+        done: running.done,
         strong: format!("{}:", step_text(running.step)),
         text,
     })
@@ -192,17 +201,19 @@ fn start_next(app: &Rc<App>) {
         Err(error) => return finished(app, &destination, Err(error)),
     };
     let cancelled = Arc::new(AtomicBool::new(false));
-    app.jobs.borrow_mut().running = Some(Running {
-        step: Step::FindingParts,
-        done: 0.0,
-        parts: plan.to_copy.len().saturating_sub(1),
-        cancelled: cancelled.clone(),
-    });
-    thread::spawn(move || {
+    let to_cancel = cancelled.clone();
+    let thread = thread::spawn(move || {
         let report = |step, done| on_ui(move |app| progress(app, step, done));
         let result = job.run(&report, &cancelled);
         let result = result.and_then(|()| Installed::read(&destination));
         on_ui(move |app| finished(app, &destination, result));
+    });
+    app.jobs.borrow_mut().running = Some(Running {
+        thread,
+        step: Step::FindingParts,
+        done: 0.0,
+        parts: plan.to_copy.len().saturating_sub(1),
+        cancelled: to_cancel,
     });
 }
 

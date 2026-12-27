@@ -11,7 +11,9 @@ use slint::winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEve
 use slint::{ComponentHandle, Timer};
 
 use super::pages::{ResultPage, apply_text_size, show_result};
-use super::{App, Found, Page, Pages, details, jobs, lists, on_ui, pictures, places, scanning};
+use super::{
+    App, Found, Page, Pages, details, header, jobs, lists, on_ui, pictures, places, scanning,
+};
 use crate::collection::Collection;
 use crate::error::Result;
 use crate::format;
@@ -100,7 +102,8 @@ fn look_into(app: &Rc<App>, paths: Vec<PathBuf>) {
         return;
     }
     places::close_pages(app);
-    app.say("Looking into the files");
+    app.is_looking_into_files.set(true);
+    header::show(app);
     thread::spawn(move || {
         let seen: Vec<Seen> = paths.iter().flat_map(|path| read_all(path)).collect();
         on_ui(move |app| show_seen(app, paths, seen));
@@ -118,7 +121,7 @@ fn read_all(path: &Path) -> Vec<Seen> {
         });
     }
     for source in sources.found {
-        source.read(&mut |place, found| {
+        source.read(&|_| Next::Continue, &mut |place, found| {
             let item = found.and_then(|addon| NewItem::from_addon(&addon, place));
             seen.push(Seen {
                 file: places::name_of(&source.path),
@@ -137,11 +140,12 @@ fn read_all(path: &Path) -> Vec<Seen> {
 }
 
 fn show_seen(app: &Rc<App>, paths: Vec<PathBuf>, seen: Vec<Seen>) {
+    app.is_looking_into_files.set(false);
     let Some(collection) = app.collection() else {
         return;
     };
     *app.message.borrow_mut() = String::new();
-    super::header::show(app);
+    header::show(app);
 
     let ids: Vec<VersionId> = seen
         .iter()
