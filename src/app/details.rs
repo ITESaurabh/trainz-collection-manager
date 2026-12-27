@@ -185,10 +185,11 @@ fn show_parts(app: &App, collection: &Collection, position: usize) {
         .iter()
         .filter(|&&part| installed.has(collection.item(part).id.id))
         .count();
-    let mut title = format!("Needs {}", format::count(parts.items.len(), "other item"));
+    let mut title = format!("Dependencies ({}", format::number(parts.items.len()));
     if there > 0 {
         title += &format!(", {there} already {}", app.past().to_lowercase());
     }
+    title.push(')');
     details.set_parts_title(title.into());
     // ponytail: only the first 300 parts are listed. Routes can need over 1,000,
     // and this list is not one that only draws what is visible.
@@ -212,13 +213,15 @@ fn show_parts(app: &App, collection: &Collection, position: usize) {
     details.set_parts(model(lines));
 
     let (missing, _) = collection.missing(position);
+    let title = format!("Missing dependencies ({})", format::number(missing.len()));
+    details.set_missing_title(title.into());
     let lines = missing.iter().take(300).map(|(id, purpose)| {
         let purpose = if *purpose == Purpose::Other {
             ""
         } else {
             purpose.text()
         };
-        line(&format!("Trainz id {id}"), purpose)
+        line(&format!("KUID {id}"), purpose)
     });
     details.set_missing(model(lines.collect()));
 }
@@ -251,12 +254,12 @@ fn show_stored_details(app: &App, collection: &Collection, position: usize) {
     };
     details.set_about(description.into());
     let mut technical = vec![
-        line("Trainz id", &item.id.to_string()),
+        line("KUID", &item.id.to_string()),
         line("File", &file),
-        line("Size without parts", &format::size(item.size)),
+        line("Size without dependencies", &format::size(item.size)),
     ];
     if item.build > 0.0 {
-        technical.push(line("Made for build", &item.build.to_string()));
+        technical.push(line("Trainz build", &item.build.to_string()));
     }
     details.set_technical(model(technical));
 }

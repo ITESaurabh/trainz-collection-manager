@@ -113,7 +113,7 @@ fn show_message(app: &Rc<App>) {
         _ if app.collection.borrow().is_none() => "Add a collection to begin".to_string(),
         None => "Choose a game to install items".to_string(),
         Some(Destination::Folder(_)) => {
-            format!("Saves an item with every part it needs. {installed}")
+            format!("Saves an item with all its dependencies. {installed}")
         }
         Some(Destination::Game(_)) => installed,
     };

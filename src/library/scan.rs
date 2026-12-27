@@ -20,8 +20,7 @@ use crate::read::{Next, Source, find_sources};
 #[derive(Clone, Debug)]
 pub enum Progress {
     LookingForFiles,
-    /// How far 7-Zip is with opening archives, in percent, and the part of all
-    /// the work that is done, from 0 to 1.
+    /// Opening archives in percent, and all the work from 0 to 1.
     Opening(u32, f32),
     /// Part of the work that is done, from 0 to 1, and addons read so far.
     Reading(f32, usize),
@@ -168,7 +167,7 @@ fn write_items(
 ) -> Result<()> {
     struct Open {
         file: i64,
-        /// In percent, and `None` for a file that is open.
+        /// In percent, `None` once it is open.
         opening: Option<u32>,
         done: f32,
         problems: Vec<String>,

@@ -169,8 +169,7 @@ impl Collection {
         (missing.collect(), item.needs.len())
     }
 
-    /// Good news about an item, or nothing. That nobody tested it is not worth
-    /// saying: most collections have no `tested.txt`.
+    /// Never says "not tested", because most collections have no `tested.txt`.
     pub fn tested_text(&self, position: usize) -> &'static str {
         let item = self.item(position);
         if self.tested.of(item.id) == Some(Outcome::Works) {
@@ -181,7 +180,7 @@ impl Collection {
         if item.needs.is_empty() || !parts.missing.is_empty() || is_repaired {
             return "";
         }
-        "Every part it needs was found."
+        "All dependencies found."
     }
 
     pub fn warnings(&self, position: usize) -> Vec<String> {
@@ -195,7 +194,7 @@ impl Collection {
             if !lacks.is_empty() {
                 let lacks = join(&lacks);
                 warnings.push(format!(
-                    "Its {lacks} could not be found, so TRS2004 would not show it."
+                    "Missing dependencies: {lacks}. TRS2004 will not show this train."
                 ));
             }
         } else if !missing.is_empty() {
@@ -204,21 +203,21 @@ impl Collection {
                 _ => "",
             };
             warnings.push(format!(
-                "{} of its {total} items could not be found{result}.",
+                "Missing {} of {total} dependencies{result}.",
                 missing.len()
             ));
         }
         let works = self.tested.of(item.id) == Some(Outcome::Works);
         if item.build > NEWEST_BUILD + 0.01 && !works {
             warnings.push(format!(
-                "Made for a later game (build {}), so it may not work in TRS2004.",
+                "Trainz build {} is newer than TRS2004 (2.4), so it may not work.",
                 item.build
             ));
         }
         warnings
     }
 
-    /// "Repaired: its horn could not be found, so it uses one from ..."
+    /// "Repaired: missing horn replaced with one from a similar train."
     pub fn repaired_text(&self, position: usize) -> String {
         let item = self.item(position);
         let mut repairs = self.repairs.needed(item, &self.catalogue);
@@ -235,7 +234,7 @@ impl Collection {
         }
         let ones = if parts.len() == 1 { "one" } else { "ones" };
         format!(
-            "Repaired: its {} could not be found, so it uses {ones} from a similar train.",
+            "Repaired: missing {} replaced with {ones} from a similar train.",
             join(&parts)
         )
     }

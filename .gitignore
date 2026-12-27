@@ -1,4 +1,8 @@
 /target
 
-# The 7-Zip program, see README.md
+# The 7-Zip program, see CONTRIBUTING.md
 /7-zip
+
+# Notes that stay on the owner's computer
+/PLAN.md
+/PLAN-3D.md

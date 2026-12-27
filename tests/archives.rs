@@ -1,5 +1,6 @@
 //! The archives in `tests/archives` hold two made-up addons: `packed.cdp` and
-//! the open folder `stuff/kuid 1 2`. These tests need 7-Zip, see README.md.
+//! the open folder `stuff/kuid 1 2`. These tests need 7-Zip, see
+//! CONTRIBUTING.md.
 
 use std::path::Path;
 

@@ -36,7 +36,7 @@ export component SettingsPage inherits Dialog {
         Heading { text: "Games"; }
         for place in Pages.games: PlaceLine {
             place: place;
-            Button { text: "Take off the list"; clicked => { Pages.forget-game(place.id); } }
+            Button { text: "Remove"; clicked => { Pages.forget-game(place.id); } }
         }
         HorizontalLayout {
             padding-top: 9px;
@@ -56,7 +56,7 @@ export component SettingsPage inherits Dialog {
         Heading { text: "Collections"; }
         for place in Pages.collections: PlaceLine {
             place: place;
-            Button { text: "Take off the list"; clicked => { Pages.forget-collection(place.id); } }
+            Button { text: "Remove"; clicked => { Pages.forget-collection(place.id); } }
         }
         HorizontalLayout {
             padding-top: 9px;
@@ -64,10 +64,10 @@ export component SettingsPage inherits Dialog {
             Button { text: "Add a collection"; clicked => { Pages.open = Page.add-collection; } }
         }
 
-        Heading { text: "Without a game"; }
+        Heading { text: "Save to a folder"; }
         PlaceLine {
-            place: { name: "Saved files go to", folder: Pages.save-folder == "" ? "No folder chosen yet" : Pages.save-folder, note: "", current: false, bad: false, id: 0 };
-            Button { text: "Change"; clicked => { Pages.choose-save-folder(); } }
+            place: { name: "Folder for saved addons", folder: Pages.save-folder, note: "Only used if you choose \"No game\" at the top right. Addons are then saved here instead of installed.", current: false, bad: false, id: 0 };
+            Button { text: Pages.save-folder == "" ? "Choose" : "Change"; clicked => { Pages.choose-save-folder(); } }
         }
 
         Heading { text: "Display"; }
@@ -79,6 +79,6 @@ export component SettingsPage inherits Dialog {
             place: { name: "Pictures in the list", folder: "", note: "", current: false, bad: false, id: 0 };
             Segment { options: ["Small", "Medium", "Large"]; current: Pages.tile-size-at; picked(i) => { Pages.set-tile-size(i); } }
         }
-        Words { text: "Taking something off the list never deletes anything on the disk."; color: Look.ink-dim; }
+        Words { text: "Removing a game or collection here never deletes anything on the disk."; color: Look.ink-dim; }
     }
 }

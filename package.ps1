@@ -1,4 +1,4 @@
-# Makes a zip for Windows with everything the app needs: target\TrainzCollectionManager.zip
+# Makes a zip for Windows with everything the app needs: target\TrainzCollectionManager-Windows.zip
 # Run it with: powershell -ExecutionPolicy Bypass -File package.ps1
 
 $ErrorActionPreference = "Stop"
@@ -18,5 +18,5 @@ Copy-Item "7-zip" "$folder\7-zip" -Recurse
 Copy-Item "LICENSE" "$folder\LICENSE.txt"
 Copy-Item "ui\icons\LICENCE.txt" "$folder\ICONS-LICENCE.txt"
 
-Compress-Archive "$folder\*" "$folder.zip" -Force
-Write-Host "Ready: $folder.zip"
+Compress-Archive "$folder\*" "$folder-Windows.zip" -Force
+Write-Host "Ready: $folder-Windows.zip"

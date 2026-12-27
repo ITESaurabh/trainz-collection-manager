@@ -1,6 +1,6 @@
 # Notes for working on this project
 
-`README.md` has the build steps and lists which file does what. `PLAN.md` and
+`CONTRIBUTING.md` has the build steps and lists which file does what. `PLAN.md` and
 `PLAN-3D.md` hold the original plan. They exist only on the owner's computer and
 are not committed.
 
@@ -47,7 +47,7 @@ are not committed.
 
 ## Testing the window
 
-- `cargo test` needs 7-Zip, see `README.md`.
+- `cargo test` needs 7-Zip, see `CONTRIBUTING.md`.
 - On Windows, set `APPDATA` to an empty folder to run the app with its own
   settings.
 - To take pictures of it, make a small crate outside this repo that calls
@@ -63,4 +63,3 @@ are not committed.
 - Linux and Mac: never built or tried
 - Installing into Trainz 2012
 - File dialogs and dragging files in with the mouse were not tested by hand
-- Whether the Discord link in `src/app/pages.rs` is the right server

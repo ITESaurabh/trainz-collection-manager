@@ -70,8 +70,8 @@ pub fn section(config: &Config) -> (Section, &'static str) {
         "groundtexture" => (Section::Ground, "Ground"),
         "environment" => (Section::Ground, "Skies"),
         "water" => (Section::Ground, "Water"),
-        "bogey" => (Section::Parts, "Wheels"),
-        "interior" => (Section::Parts, "Cabs"),
+        "bogey" => (Section::Parts, "Bogeys"),
+        "interior" => (Section::Parts, "Interiors"),
         "engine" | "steam-engine" => (Section::Parts, "Engine specs"),
         "enginesound" => (Section::Parts, "Engine sounds"),
         "hornsound" => (Section::Parts, "Horns"),
@@ -108,15 +108,15 @@ fn scenery_type(class: &str) -> &'static str {
     }
 }
 
-/// What a single part is called in the list of needed parts.
+/// What a single item is called in the list of dependencies.
 pub fn part_name(section: Section, kind: &str) -> String {
     match (section, kind) {
         (Section::Trains, _) => "Train",
         (Section::Routes, _) => "Route",
         (Section::Scenery, _) => "Scenery",
-        (_, "Wheels") => "Wheels",
-        (_, "Cabs") => "Cab",
-        (_, "Engine specs") => "Engine specs",
+        (_, "Bogeys") => "Bogey",
+        (_, "Interiors") => "Interior",
+        (_, "Engine specs") => "Engine spec",
         (_, "Engine sounds") => "Engine sound",
         (_, "Horns") => "Horn",
         (_, "Pantographs") => "Pantograph",

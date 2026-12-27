@@ -67,12 +67,12 @@ impl Purpose {
     /// How it is written in the database, and shown on the screen.
     pub fn text(self) -> &'static str {
         match self {
-            Purpose::Model => "3D model",
-            Purpose::Wheels => "wheels",
-            Purpose::Cab => "cab",
+            Purpose::Model => "mesh",
+            Purpose::Wheels => "bogeys",
+            Purpose::Cab => "interior",
             Purpose::EngineSound => "engine sound",
             Purpose::Horn => "horn",
-            Purpose::EngineSpecs => "engine specs",
+            Purpose::EngineSpecs => "engine spec",
             Purpose::Other => "",
         }
     }

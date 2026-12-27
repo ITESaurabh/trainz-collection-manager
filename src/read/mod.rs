@@ -58,8 +58,7 @@ pub enum Next {
 /// does not fit in memory.
 pub type Visit<'v> = dyn FnMut(&Place, Result<Addon>) -> Next + 'v;
 
-/// Called every now and then while 7-Zip opens an archive, with how far it is
-/// in percent.
+/// Called while 7-Zip opens an archive, with how far it is in percent.
 pub type Opening<'o> = dyn Fn(u32) -> Next + 'o;
 
 /// Everything below a folder that can hold addons, sorted by path.

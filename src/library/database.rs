@@ -14,7 +14,21 @@ use crate::read::seven_zip::Entry;
 
 /// Goes up when the tables change, or what `new_item.rs` finds for them. Older
 /// data is then scanned again.
-const DATA_VERSION: i32 = 2;
+const DATA_VERSION: i32 = 3;
+
+/// From version 2 to 3 without a new scan. Version 2 was never released, so
+/// this can go some day.
+const NEW_WORDS: &str = "
+    BEGIN;
+    UPDATE item SET kind = 'Bogeys' WHERE section = 'parts' AND kind = 'Wheels';
+    UPDATE item SET kind = 'Interiors' WHERE section = 'parts' AND kind = 'Cabs';
+    UPDATE need SET purpose = 'mesh' WHERE purpose = '3D model';
+    UPDATE need SET purpose = 'bogeys' WHERE purpose = 'wheels';
+    UPDATE need SET purpose = 'interior' WHERE purpose = 'cab';
+    UPDATE need SET purpose = 'engine spec' WHERE purpose = 'engine specs';
+    PRAGMA user_version = 3;
+    COMMIT;
+";
 
 const TABLES: &str = "
     CREATE TABLE file (
@@ -87,6 +101,7 @@ impl Database {
         match data_version(&connection)? {
             DATA_VERSION => {}
             newer if newer > DATA_VERSION => return Err(Error::NewerData),
+            2 => connection.execute_batch(NEW_WORDS)?,
             _ => {
                 connection.execute_batch(
                     "DROP TABLE IF EXISTS picture; DROP TABLE IF EXISTS replaces;

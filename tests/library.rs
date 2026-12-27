@@ -12,6 +12,7 @@ use tcm::error::Error;
 use tcm::id::{ItemId, VersionId};
 use tcm::library::Library;
 use tcm::library::describe::Section;
+use tcm::library::item::Purpose;
 use tcm::library::lists::{self, List};
 use tcm::library::scan::{Summary, scan};
 
@@ -91,7 +92,7 @@ fn versions_share_a_card_and_search_finds_them() {
         .find(|&&train| collection.item(train).name.ends_with("green"));
     let warnings = collection.warnings(*green.unwrap());
     assert!(
-        warnings[0].starts_with("Its horn could not be found"),
+        warnings[0].starts_with("Missing dependencies: horn."),
         "{warnings:?}"
     );
 }
@@ -118,13 +119,10 @@ fn a_reskin_needs_the_model_it_paints() {
     };
 
     assert!(collection.warnings(find(3)).is_empty());
-    assert_eq!(
-        collection.tested_text(find(3)),
-        "Every part it needs was found."
-    );
+    assert_eq!(collection.tested_text(find(3)), "All dependencies found.");
     let warnings = collection.warnings(find(4));
     assert!(
-        warnings[0].starts_with("Its 3D model could not be found"),
+        warnings[0].starts_with("Missing dependencies: mesh."),
         "{warnings:?}"
     );
     assert_eq!(collection.tested_text(find(4)), "");
@@ -147,4 +145,25 @@ fn lists_are_text_files() {
     for name in ["", "a/b", "..", "a:b"] {
         assert!(lists::path_of(&folder, name).is_err(), "{name}");
     }
+}
+
+#[test]
+fn older_words_are_replaced_without_a_new_scan() {
+    let folder = common::collection("words");
+    update(&folder);
+    let library = rusqlite::Connection::open(folder.join("_tcm-data/library.db")).unwrap();
+    library
+        .execute_batch(
+            "UPDATE item SET kind = 'Wheels' WHERE kind = 'Bogeys';
+            UPDATE need SET purpose = 'wheels' WHERE purpose = 'bogeys';
+            PRAGMA user_version = 2;",
+        )
+        .unwrap();
+    drop(library);
+
+    let collection = Collection::open(&folder).unwrap();
+    let items = &collection.catalogue.items;
+    assert!(items.iter().any(|item| item.kind == "Bogeys"));
+    let mut needs = items.iter().flat_map(|item| &item.needs);
+    assert!(needs.any(|need| need.purpose == Purpose::Wheels));
 }

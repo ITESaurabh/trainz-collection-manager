@@ -24,9 +24,8 @@ struct Group {
 
 /// Reads all addons.
 pub fn read(archive: &Path, opening: &Opening, visit: &mut Visit) -> Result<()> {
-    // The list comes second, because 7-Zip does not tell how far it is with
-    // that. It is quick by then: the system still has what 7-Zip needs from
-    // the disk in memory.
+    // Before the list, because 7-Zip only reports its progress for this. The
+    // list is quick after it: what it needs from the disk is still in memory.
     let stream = seven_zip::Stream::open(archive, opening)?;
     let entries = match seven_zip::list(archive, &|_| opening(100)) {
         Ok(entries) => entries,

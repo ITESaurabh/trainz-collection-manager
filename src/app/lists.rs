@@ -189,7 +189,7 @@ pub fn open_shared(app: &Rc<App>, path: &Path) {
             }
             None => Found {
                 name: line.name.as_str().into(),
-                note: format!("Trainz id {}", line.id.id).into(),
+                note: format!("KUID {}", line.id.id).into(),
                 state: "Not in your collection".into(),
                 bad: true,
                 ..Found::default()
@@ -203,7 +203,7 @@ pub fn open_shared(app: &Rc<App>, path: &Path) {
         here.len()
     );
     if here.len() < list.lines.len() {
-        text += " Use the Trainz id to look for the ones you do not have.";
+        text += " Use the KUID to find the ones you do not have.";
     }
     let left: Vec<usize> = here
         .iter()

@@ -1,8 +1,9 @@
 //! Everything the app knows about Trainz Railroad Simulator 2004.
 
+use std::env;
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 
 use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
@@ -68,10 +69,26 @@ impl Trs2004 {
             .join("downloads")
     }
 
-    /// Windows may silently redirect what an old game writes in this folder.
-    pub fn is_in_program_files(&self) -> bool {
-        let folder = self.folder.to_string_lossy().to_lowercase();
-        folder.contains("program files")
+    /// In Program Files, only administrators may change files. This gives the
+    /// user the same right in the game's folder, so Windows asks only once.
+    pub fn allow_changes(&self) -> Result<()> {
+        let protected = || Error::GameProtected(self.folder.clone());
+        let variable = |name| env::var(name).map_err(|_| protected());
+        let account = format!("{}\\{}", variable("USERDOMAIN")?, variable("USERNAME")?);
+        // The full path, so that nothing else with this name gets the rights.
+        let icacls = Path::new(&variable("SystemRoot")?).join(r"System32\icacls.exe");
+        let status = runas::Command::new(icacls)
+            .arg(&self.folder)
+            .arg("/grant")
+            // Change and delete, also in all folders inside.
+            .arg(format!("{account}:(OI)(CI)M"))
+            .show(false)
+            .status()?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(protected())
+        }
     }
 
     /// Any program from the game's folder counts, because its other tools
@@ -105,10 +122,16 @@ impl Trs2004 {
             .folder
             .join("Cache")
             .join("world_cache_dispatcher.chump");
-        match fs::remove_file(&list) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error.into()),
-            _ => Ok(()),
+        let local = env::var_os("LOCALAPPDATA");
+        let hidden = local.map(|local| hidden_copy(Path::new(&local), &list));
+        for list in [Some(list), hidden].into_iter().flatten() {
+            if let Err(error) = fs::remove_file(&list)
+                && error.kind() != io::ErrorKind::NotFound
+            {
+                return Err(error.into());
+            }
         }
+        Ok(())
     }
 
     /// `command` is what the user entered, for example to use Wine.
@@ -122,5 +145,29 @@ impl Trs2004 {
         };
         process.current_dir(&self.folder).spawn()?;
         Ok(())
+    }
+}
+
+/// Where Windows puts a file that an old game may not write in Program Files.
+/// The game reads this copy before the real one.
+fn hidden_copy(local: &Path, file: &Path) -> PathBuf {
+    let without_drive: PathBuf = file
+        .components()
+        .filter(|part| !matches!(part, Component::Prefix(_) | Component::RootDir))
+        .collect();
+    local.join("VirtualStore").join(without_drive)
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_hidden_copy_has_no_drive() {
+        let file = Path::new(r"C:\Program Files\TRS2004\Cache\x.chump");
+        assert_eq!(
+            hidden_copy(Path::new(r"C:\Local"), file),
+            Path::new(r"C:\Local\VirtualStore\Program Files\TRS2004\Cache\x.chump")
+        );
     }
 }

@@ -226,7 +226,7 @@ fn summary(app: &App, view: &View, count: usize, groups: usize) -> String {
             .len()
             .saturating_sub(installed.record.wanted.len());
         if parts > 0 {
-            text += &format!(" and {} they need", format::count(parts, "part"));
+            text += &format!(" and {}", format::count(parts, "dependency"));
         }
         let elsewhere = installed.record.wanted.len().saturating_sub(count);
         if elsewhere > 0 && !app.query.borrow().has_filters() {
@@ -320,7 +320,7 @@ fn show_why_empty(app: &Rc<App>, query: &Query) {
         show_nothing(
             app,
             "Reading your addons",
-            "This takes a few minutes, and only the first time. Archives are read without unpacking them to your disk.",
+            "This can take a while for a large collection, but it only happens once.",
         );
     } else if query.has_filters() {
         let elsewhere = elsewhere(app);

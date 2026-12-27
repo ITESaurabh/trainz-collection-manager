@@ -97,7 +97,7 @@ impl TryFrom<String> for ItemId {
     type Error = String;
 
     fn try_from(text: String) -> Result<ItemId, String> {
-        ItemId::parse(&text).ok_or(format!("{text} is not a Trainz id"))
+        ItemId::parse(&text).ok_or(format!("{text} is not a KUID"))
     }
 }
 
@@ -105,7 +105,7 @@ impl TryFrom<String> for VersionId {
     type Error = String;
 
     fn try_from(text: String) -> Result<VersionId, String> {
-        VersionId::parse(&text).ok_or(format!("{text} is not a Trainz id"))
+        VersionId::parse(&text).ok_or(format!("{text} is not a KUID"))
     }
 }
 

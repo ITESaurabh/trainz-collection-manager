@@ -55,7 +55,6 @@ pub struct App {
     pictures: pictures::Pictures,
     jobs: RefCell<jobs::Jobs>,
     scan: RefCell<scanning::Scan>,
-    /// Files that were dropped on the window are being read.
     is_looking_into_files: cell::Cell<bool>,
     /// The last thing that happened, for the bar at the top.
     message: RefCell<String>,
@@ -224,8 +223,7 @@ impl App {
     fn close(&self) {
         self.jobs.borrow().cancel();
         self.scan.borrow().cancel();
-        // 7-Zip would go on without the app and keep the disk busy. This takes
-        // a moment, but a disk that hangs must not keep the app open.
+        // 7-Zip would go on without the app. The limit is for a disk that hangs.
         let give_up = Instant::now() + Duration::from_secs(3);
         while (self.jobs.borrow().is_working() || self.scan.borrow().is_working())
             && Instant::now() < give_up

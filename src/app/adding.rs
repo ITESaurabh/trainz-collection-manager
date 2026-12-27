@@ -175,7 +175,7 @@ fn show_seen(app: &Rc<App>, paths: Vec<PathBuf>, seen: Vec<Seen>) {
         let state = match (is_known, lacks) {
             (true, _) => "You already have this one".to_string(),
             (false, Some(part)) => {
-                format!("New, but its {part} could not be found. TRS2004 would not show it")
+                format!("New, but missing dependency: {part}. TRS2004 will not show it")
             }
             (false, None) => "New".to_string(),
         };

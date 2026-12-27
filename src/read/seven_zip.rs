@@ -16,8 +16,7 @@ use std::time::Duration;
 use super::{Next, Opening};
 use crate::error::{Error, Result};
 
-/// Without this, Windows opens an empty black window for every archive. The
-/// number is from Microsoft's list of "process creation flags".
+/// Without this, Windows opens an empty black window for every archive.
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -111,8 +110,8 @@ impl Stream {
         let to_update = percent.clone();
         let messages = thread::spawn(move || read_messages(errors, &to_update));
 
-        // The first output only comes when 7-Zip has gone through the whole
-        // archive. For a large one on a slow disk that takes minutes.
+        // Nothing comes out until the archive is open. For a large one on a
+        // slow disk that takes minutes.
         let (sender, first_output) = channel();
         thread::spawn(move || {
             let mut output = BufReader::new(output);
@@ -259,8 +258,6 @@ fn parse_listing(listing: &str) -> Result<Vec<Entry>> {
     Ok(entries)
 }
 
-/// Returns everything 7-Zip reports, and keeps `percent` up to date while it
-/// opens the archive.
 fn read_messages(mut errors: ChildStderr, percent: &AtomicU32) -> Vec<u8> {
     let mut messages = Vec::new();
     let mut part = [0; 1000];
@@ -273,7 +270,7 @@ fn read_messages(mut errors: ChildStderr, percent: &AtomicU32) -> Vec<u8> {
     messages
 }
 
-/// 7-Zip goes back to the start of the line to write over its last progress.
+/// 7-Zip writes over its last progress with these.
 const BACK: [char; 2] = ['\r', '\u{8}'];
 
 /// "40% 406016 Open" is 40.

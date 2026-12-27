@@ -1,91 +1,61 @@
-# Trainz Collection Manager
+<p align="center">
+  <img src="ui/logo.svg" alt="Trainz Collection Manager logo" width="128">
+</p>
 
-Shows a folder of Trainz addons with pictures, and installs them into TRS2004
-with every part they need. Your addon files are only read, never changed.
+<h1 align="center">Trainz Collection Manager</h1>
 
-- Reads `.cdp` files, open addon folders, and `.zip`, `.rar` and `.7z` archives,
-  without unpacking them first
-- Finds the wheels, cabs, sounds and other parts an item needs, also when a newer
-  item has replaced them
-- Removes items again, with the parts nothing else uses
-- Works without a game too: it can save an item and its parts to a folder
-- Runs on your own computer only. No account, and nothing is sent anywhere
+<p align="center">
+  Easily manage your Trainz addons/content with images and details, install them with single click!
+</p>
 
-It is an unofficial program, not connected to Auran or N3V Games.
+<p align="center">
+  <a href="https://github.com/ITESaurabh/trainz-collection-manager/releases"><b>Download for Windows</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://discord.gg/DaKyJ3q9rF">Discord</a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/ITESaurabh/trainz-collection-manager/issues">Report a problem</a>
+</p>
 
-## Build and run
+<p align="center">
+  <b>Windows 10 and 11 only (64-bit).</b> There is no Linux or Mac version yet.
+</p>
 
-1. Install Rust from <https://rustup.rs>. On Linux you also need the packages
-   listed under "Linux" on <https://docs.slint.dev/latest/docs/slint/guide/platforms/desktop/>.
-2. Get 7-Zip from <https://7-zip.org>, which opens the archives. If it is
-   installed on your computer, the app finds it. Otherwise make a folder `7-zip`
-   in this project and put `7z.exe` and `7z.dll` in it (`7zz` on Linux and Mac).
-3. Run `cargo run --release` in the project folder.
+<p align="center">
+  <img src="docs/screenshot.webp" alt="The app showing a collection of trains, with one of them selected">
+</p>
 
-`cargo test` runs the tests. `cargo clippy` points out common mistakes, and
-`cargo fmt` tidies up the layout of the code. To give the app to somebody else on
-Windows, run `powershell -ExecutionPolicy Bypass -File package.ps1`. It makes a zip
-with everything in it.
+## What is it?
 
-There is a command line tool as well, for testing. This shows what it can do:
+Do you have a folder full of Trainz addons / content, and want a easy way to manage hundreds of files? This app
+shows you the trains and routes inside, with pictures. Pick one, press
+**Install**, and it is in your game with all its dependencies.
 
-```
-cargo run --bin tcm-cli
-```
+Your addon files are never changed. The app is free, and needs no account.
 
-## Changing how it looks
+Will need cdp files provided by you. It's just a manager not provider.
 
-The screens are in `ui`. They are plain text and need no knowledge of Rust. The
-"Slint" extension for VS Code shows them live while you edit.
+## How to use it
 
-| To change this | Open this |
-|---|---|
-| Colours, text sizes, icons | `ui/look.slint` |
-| Buttons, fields, drop-down lists | `ui/widgets.slint` |
-| The bar at the top | `ui/header.slint` |
-| The menu on the left | `ui/side.slint` |
-| The selected item | `ui/details.slint` |
-| The pictures and the list | `ui/items.slint` |
-| The big picture | `ui/big-picture.slint` |
-| Settings, Help, About and the other pages | `ui/pages/` |
+1. [Download](https://github.com/ITESaurabh/trainz-collection-manager/releases) the Windows zip, unpack all of it, and open **Trainz Collection Manager**.
+2. Choose your game.
+3. Choose the folder with your addons.
+4. Pick a train or a route and press **Install**.
+5. Press **Start** and play.
 
-## Changing what it does
+If Windows warns you the first time, click **More info** and then
+**Run anyway**. If your game is in Program Files, the app asks for permission
+the first time you install something.
 
-| To change this | Open this |
-|---|---|
-| What happens after a click | `src/app/`, one file for each part of the window |
-| The text of an error message | `src/error.rs` |
-| Searching, sorting, grouping | `src/browse.rs` |
-| The remarks about an item, such as "Repaired" | `src/collection.rs` |
-| In which menu entry and type an item belongs, its country and period | `src/library/describe.rs` |
-| Which picture an item gets | `src/library/pictures.rs` |
-| What is kept in `library.db` | `src/library/database.rs` |
-| How a collection is scanned | `src/library/scan.rs` |
-| How needed parts are found | `src/parts.rs` |
-| How missing parts are replaced | `src/repairs.rs` |
-| Installing and removing | `src/install/` |
-| Everything specific to TRS2004 | `src/games/trs2004.rs` |
-| How `.cdp` files, folders and archives are read | `src/read/` |
-| The compression used in `.cdp` files | `src/decompress/` |
-| What is remembered on this computer | `src/settings.rs` |
+## Does it work with my Trainz?
 
-`data/trs2004/built-in.txt` lists the items that come with the game.
+- **TRS2004:** yes, originally made for this.
+- **Trainz 2012:** we need testers! The app can't install into it yet, but it can
+  save addons to a folder, and you add them to the game yourself.
+- **Versions close to these:** they may work the same way, but that's not tested yet.
 
-## The _tcm-data folder
+**Tried one? Tell us on [Discord](https://discord.gg/DaKyJ3q9rF)**, also if it did not work.
 
-The app keeps everything about a collection in `_tcm-data` inside it, so the
-collection can move to another drive or computer. You can add three things there
-yourself:
+---
 
-| File | What it does |
-|---|---|
-| `pictures/1234_5.jpg` | Your own photo of an item, named after its Trainz id. `.webp` and `.png` work too. `1234_5_map.jpg` is the map of a route |
-| `repairs.txt` | What to use for parts that cannot be found, one per line: `1234:5 \| hornsound \| <kuid:1234:6> \| <kuid:1234:7>` for the item, the setting, the missing part and the replacement |
-| `tested.txt` | What works in the game, one per line: `1234:5 \| 0 \| works` for the item, its version and the result. `left out` hides an item |
-
-After adding any of these, choose "Look for new files" in the app.
-
-## Licence
-
-GPL-3.0, see `LICENSE`. 7-Zip is a separate program with its own licence. The
-icons are from Tabler, see `ui/icons/LICENCE.txt`.
+Free and open source ([GPL-3.0](LICENSE)). Not affiliated with Auran or N3V Games.
+Want to help build it? See [CONTRIBUTING.md](CONTRIBUTING.md).

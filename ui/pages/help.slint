@@ -12,27 +12,27 @@ export component HelpPage inherits Dialog {
     property <[Question]> questions: [
         {
             text: "How do I put something in the game?",
-            answer: "Select it and press Install. Every part it needs comes along. TRS2004 has to be closed while files are copied; press Start when it is done.",
+            answer: "Select any item and press Install. Its dependencies are installed together with it. TRS2004 has to be closed while files are copied; press Start when it is done.",
         },
         {
             text: "I installed it, but the game does not show it",
             answer: "TRS2004 looks for new items when it starts. Close the game and start it again. Trains are in Railyard, routes are in Surveyor and Driver.",
         },
         {
-            text: "What does \"Repaired\" mean?",
-            answer: "The train needs a cab, sound or horn that could not be found, and TRS2004 shows nothing at all for a train like that. The installed copy borrows the part from a similar train. Your addon file is not changed.",
+            text: "Why does it say TRS2004 will not show a train?",
+            answer: "A dependency is missing from both your collection and the game: the mesh, bogeys, interior, engine spec, engine sound or horn. TRS2004 hides a train like that without an error. You find the KUID under Missing dependencies. Add that asset to your collection and the warning goes away.",
         },
         {
-            text: "Why does a route have gaps?",
-            answer: "It uses items that could not be found. The route still loads, but those items are missing from it.",
+            text: "What does \"Repaired\" mean?",
+            answer: "A missing dependency was replaced with one from a similar train, in the installed copy only. Your addon file is not changed. This only happens if your collection has a repairs.txt file, which lists the replacements.",
         },
         {
             text: "How do I remove something?",
-            answer: "Open Installed, select it and press Remove. Parts that another item still needs stay in the game.",
+            answer: "Open Installed, select it and press Remove. Dependencies that another item still uses stay in the game.",
         },
         {
             text: "Can I use this without a game?",
-            answer: "Yes. Click the game at the top right and choose \"No game\". Install then becomes Save files, which puts an item and all its parts in one folder.",
+            answer: "Yes. Click the game at the top right and choose \"No game\". Install then becomes Save files, which puts an item and all its dependencies in one folder.",
         },
         {
             text: "Which files can I add?",
@@ -40,7 +40,7 @@ export component HelpPage inherits Dialog {
         },
         {
             text: "Are my archives unpacked, and where?",
-            answer: "Not while the app reads your collection. The files in an archive go through memory and are not saved to any drive. Only the pictures and lists are saved, in _tcm-data inside your collection.\n\nWhen you press Install, the item and its parts are unpacked into the game's folder, so they take up room on that drive. With Save files, they go to the folder you chose.",
+            answer: "Not while the app reads your collection. The files in an archive go through memory and are not saved to any drive. Only the pictures and lists are saved, in _tcm-data inside your collection.\n\nWhen you press Install, the item and its dependencies are unpacked into the game's folder, so they take up room on that drive. With Save files, they go to the folder you chose.",
         },
         {
             text: "What is the _tcm-data folder?",
@@ -48,10 +48,10 @@ export component HelpPage inherits Dialog {
         },
         {
             text: "How do I add my own photos?",
-            answer: "Put them in the pictures folder inside _tcm-data, named after the Trainz id of the item: 1234_5.jpg. You find the id under Technical details. Then choose Look for new files.",
+            answer: "Put them in the pictures folder inside _tcm-data, named after the KUID of the item: 1234_5.jpg. You find it under Technical details. Then choose Look for new files.",
         },
         {
-            text: "Which keys can I use?",
+            text: "Which keybinds can I use?",
             answer: "Arrow keys: go through the items\nEnter: big picture\nCtrl+F: search\n\nIn the big picture:\nLeft and right: previous or next one\n+ and -: zoom in or out\n0: whole picture\nEsc: close",
         },
     ];
@@ -74,22 +74,23 @@ export component HelpPage inherits Dialog {
 
 export component AboutPage inherits Dialog {
     title: "Trainz Collection Manager";
-    text: "Version " + Pages.version;
+    text: "Version " + Pages.version + "\nby ITESaurabh";
     wide: 560px;
-    Words { text: "Browse Trainz addons with pictures and install them with every part they need."; }
-    Words { text: "Free and open source, under the GPL-3.0 licence. This is an unofficial program. It is not connected to Auran or N3V Games."; }
-    Words { text: "Addons belong to the people who made them. Some do not allow changes, so keep repaired copies for yourself."; }
+    Words { text: "A new gen content manager for Trainz addons for TRS2004 and TRS2012. Free and open source, under the GPL-3.0 licence."; }
+    Words { text: "This is an unofficial program. Not affiliated with Auran or N3V Games."; color: Look.ink-dim; }
+
+    Heading { text: "Support"; }
     HorizontalLayout {
         spacing: 8px;
         alignment: start;
         Button { text: "ITE Dojo on Discord"; icon: Icons.discord; clicked => { Pages.open-link("discord"); } }
         Button { text: "Source on GitHub"; icon: Icons.github; clicked => { Pages.open-link("github"); } }
     }
-    Heading { text: "Used in this program"; }
-    Words { text: "Slint for the screens, GPL-3.0. 7-Zip for opening archives, LGPL. Icons from Tabler, MIT."; }
     HorizontalLayout {
         alignment: start;
         Button { text: "Copy details for a problem report"; clicked => { Pages.copy-report(); } }
     }
-    Words { text: "by ITESaurabh"; color: Look.ink-dim; horizontal-alignment: center; }
+
+    Heading { text: "Credits"; }
+    Words { text: "Slint: the screens (GPL-3.0)\n7-Zip: opening archives (LGPL)\nTabler: the icons (MIT)\nIconOven: the locomotive in the logo (MIT)"; }
 }

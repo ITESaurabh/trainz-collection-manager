@@ -28,7 +28,8 @@ export global Details {
     in property <string> about;
     in property <string> jobs-title;             // "3 jobs on this route"
     in property <[Pair]> jobs;
-    in property <string> parts-title;            // "Needs 4 other items"
+    in property <string> missing-title;          // "Missing dependencies (2)"
+    in property <string> parts-title;            // "Dependencies (4)"
     in property <[Pair]> parts;
     in property <[Pair]> missing;
     in property <[Pair]> lists;
@@ -279,7 +280,7 @@ export component DetailsPane inherits Rectangle {
                     Table { pairs: Details.jobs; open(id) => { Details.open(id); } }
                 }
                 if Details.missing.length > 0: Expander {
-                    text: "What is missing";
+                    text: Details.missing-title;
                     open: root.open-part == "missing";
                     toggled => { root.toggle("missing"); }
                     Table { pairs: Details.missing; }

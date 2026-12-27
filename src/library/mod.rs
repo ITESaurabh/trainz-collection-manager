@@ -26,11 +26,11 @@ This folder belongs to Trainz Collection Manager. It makes the collection open
 quickly on any computer.
 
 library.db   What is in your addon files. Safe to delete, the app makes it again.
-pictures     Photos, named after the Trainz id, such as 1234_5.webp. You can add
+pictures     Photos, named after the KUID, such as 1234_5.webp. You can add
              your own as .webp, .jpg or .png. For a route, 1234_5_map.webp is the
              picture of its map.
 lists        Your lists. The app cannot make these again.
-repairs.txt  Replacements for missing parts, if you have such a file.
+repairs.txt  Replacements for missing dependencies, if you have such a file.
 tested.txt   Which items are known to work, if you have such a file.
 ";
 

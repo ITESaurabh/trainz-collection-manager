@@ -1,4 +1,4 @@
-//! Trainz Collection Manager. README.md lists which file does what.
+//! Trainz Collection Manager. CONTRIBUTING.md lists which file does what.
 
 pub mod addon;
 pub mod app;

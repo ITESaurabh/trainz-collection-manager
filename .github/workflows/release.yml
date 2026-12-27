@@ -1,0 +1,60 @@
+name: Release
+
+# Runs when you push a tag such as v1.0.0, see CONTRIBUTING.md.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Require the tag to be on main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME is not on main. Push main first."
+            exit 1
+          fi
+
+      # The app shows the version from Cargo.toml.
+      - name: Take the version from the tag
+        run: |
+          sed -i "0,/^version = .*/s//version = \"${GITHUB_REF_NAME#v}\"/" Cargo.toml
+          grep -m1 '^version' Cargo.toml
+
+      # Try the app before changing this version, because it reads what 7-Zip prints.
+      - name: Get 7-Zip
+        run: |
+          curl -fsSL -o 7-zip-setup.exe https://github.com/ip7z/7zip/releases/download/26.06/7z2606-x64.exe
+          echo "9b697f65ecc2d9b0152f5ee96d72dde522a7827690349d9307935dacf40f42ec *7-zip-setup.exe" | sha256sum -c
+          7z e 7-zip-setup.exe -o7-zip 7z.exe 7z.dll License.txt
+
+      - name: Newest Rust
+        run: rustup update stable --no-self-update
+
+      - name: Make the zip
+        run: powershell -ExecutionPolicy Bypass -File package.ps1
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v head="## [$version]" -v vhead="## [v$version]" \
+            'index($0, head) == 1 || index($0, vhead) == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::warning::CHANGELOG.md has no '## [v$version]' section, so the release has no notes."
+          fi
+          gh release create "$GITHUB_REF_NAME" target/TrainzCollectionManager-Windows.zip \
+            --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md --latest

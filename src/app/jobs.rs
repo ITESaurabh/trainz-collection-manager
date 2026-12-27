@@ -13,6 +13,7 @@ use crate::collection::Collection;
 use crate::error::{Error, Result};
 use crate::format;
 use crate::games::trs2004::Trs2004;
+use crate::id::ItemId;
 use crate::install::add::{Job, Plan, Step};
 use crate::install::remove::Removal;
 use crate::install::{Destination, Installed};
@@ -76,7 +77,7 @@ impl Jobs {
 
 fn step_text(step: Step) -> String {
     match step {
-        Step::FindingParts => "Finding parts".into(),
+        Step::FindingParts => "Resolving dependencies".into(),
         Step::Opening(percent) => format!("Opening the archive ({percent}%)"),
         Step::Unpacking => "Unpacking".into(),
         Step::Repairing => "Repairing".into(),
@@ -116,7 +117,7 @@ pub fn status(app: &App) -> Option<Status> {
     };
     let mut text = name.clone();
     if running.parts > 0 {
-        text += &format!(" and {}", format::count(running.parts, "part"));
+        text += &format!(" and {}", format::count(running.parts, "dependency"));
     }
     if jobs.queue.len() > 1 {
         text += &format!(", {} more waiting", jobs.queue.len() - 1);
@@ -248,6 +249,12 @@ fn finished(app: &Rc<App>, destination: &Destination, result: Result<Installed>)
         show_change(app);
         return;
     }
+    if let (Err(Error::GameProtected(_)), Destination::Game(game)) = (&result, destination)
+        && cfg!(windows)
+    {
+        ask_permission(app, game.clone());
+        return;
+    }
     let position = app.jobs.borrow_mut().queue.pop_front();
     let name = match (app.collection(), position) {
         (Some(collection), Some(position)) => collection.item(position).name.clone(),
@@ -260,7 +267,7 @@ fn finished(app: &Rc<App>, destination: &Destination, result: Result<Installed>)
             app.set_installed(installed);
             let with = match new.saturating_sub(1) {
                 0 => String::new(),
-                parts => format!(" with {}", format::count(parts, "other item")),
+                parts => format!(" with {}", format::count(parts, "dependency")),
             };
             *app.message.borrow_mut() = format!("{name} {}{with}.", app.past().to_lowercase());
         }
@@ -269,6 +276,47 @@ fn finished(app: &Rc<App>, destination: &Destination, result: Result<Installed>)
     }
     start_next(app);
     show_change(app);
+}
+
+/// For a game in Program Files, which Windows protects.
+fn ask_permission(app: &Rc<App>, game: Trs2004) {
+    let Some(collection) = app.collection() else {
+        return;
+    };
+    let waiting = app.jobs.borrow_mut().queue.split_off(0);
+    // As ids, because positions change when the collection is read again.
+    let waiting: Vec<ItemId> = waiting
+        .into_iter()
+        .map(|position| collection.item(position).id.id)
+        .collect();
+    *app.message.borrow_mut() = Error::GameProtected(game.folder.clone()).to_string();
+    show_change(app);
+    let text = format!(
+        "Windows only lets administrators change files in {}.\n\nIf you allow it, Windows asks for permission once. After that, your Windows account can change the files in this folder, and installing works without asking again.",
+        game.folder.display()
+    );
+    let action = Box::new(move |app: &Rc<App>| {
+        app.say("Waiting for permission from Windows");
+        thread::spawn(move || {
+            let result = game.allow_changes();
+            on_ui(move |app| match (result, app.collection()) {
+                (Err(error), _) => app.report(&error),
+                (Ok(()), Some(collection)) => {
+                    app.say("");
+                    let positions = waiting.iter().filter_map(|id| collection.position_of(*id));
+                    install(app, positions.collect());
+                }
+                (Ok(()), None) => app.say(""),
+            });
+        });
+    });
+    app.ask(
+        "Allow installing into this game?",
+        &text,
+        "Allow",
+        "Not now",
+        action,
+    );
 }
 
 /// After anything that changes what is installed or waiting.
@@ -302,14 +350,14 @@ fn ask_remove(app: &Rc<App>, collection: &Collection, position: usize) {
         .count();
     let mut text = String::new();
     if parts > 0 {
-        let (go, them) = if parts == 1 {
-            ("goes", "it")
+        let (are, them) = if parts == 1 {
+            ("is", "it")
         } else {
-            ("go", "them")
+            ("are", "them")
         };
         text += &format!(
-            "{} it needed {go} with it, because nothing else uses {them}. ",
-            format::count(parts, "item")
+            "{} {are} removed as well, because nothing else uses {them}. ",
+            format::count(parts, "dependency")
         );
     }
     if removal.staying > 0 {
@@ -320,7 +368,7 @@ fn ask_remove(app: &Rc<App>, collection: &Collection, position: usize) {
         };
         text += &format!(
             "{} {stay}, because {} still uses {them}. ",
-            format::count(removal.staying, "item"),
+            format::count(removal.staying, "dependency"),
             removal.needed_by
         );
     }

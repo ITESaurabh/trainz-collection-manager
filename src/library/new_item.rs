@@ -31,7 +31,7 @@ pub struct NewItem {
 impl NewItem {
     pub fn from_addon(addon: &Addon, place: &Place) -> Result<NewItem> {
         let config = Config::parse(&addon.config_text);
-        let id = addon_id(addon, &config).ok_or(Error::Damaged("it has no Trainz id"))?;
+        let id = addon_id(addon, &config).ok_or(Error::Damaged("it has no KUID"))?;
         let (section, kind) = describe::section(&config);
         let entries: Vec<String> = place.entries.iter().map(|entry| entry.to_line()).collect();
         let config_size = addon.config_text.len() as u64;
@@ -69,7 +69,7 @@ pub fn addon_id(addon: &Addon, config: &Config) -> Option<VersionId> {
 /// in the list of items this one replaces.
 pub fn needs(config: &Config, own_id: ItemId) -> Vec<Need> {
     let mut needs = Vec::new();
-    // The game shows a train without a motor also when these two are missing.
+    // Without a motor, a train is shown even if its horn or engine sound is missing.
     let has_motor = !matches!(config.value("engine"), "" | "0");
     for setting in &config.settings {
         let name = setting.name.to_lowercase();

@@ -29,7 +29,7 @@ use crate::unpack::unpack;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
     FindingParts,
-    /// How far 7-Zip is with that, in percent.
+    /// In percent.
     Opening(u32),
     Unpacking,
     Repairing,

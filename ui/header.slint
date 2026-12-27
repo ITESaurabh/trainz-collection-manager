@@ -16,7 +16,7 @@ export global Header {
     in property <string> start-text: "Start";
     in property <bool> can-start;
     in property <Way> way;
-    in property <float> progress;                // 0 to 1, or 0 if nobody knows yet
+    in property <float> progress;                // 0 to 1, or 0 if unknown
     in property <string> strong;                 // the first part of the message, in bold
     in property <string> message;
     in property <bool> can-cancel;
@@ -52,8 +52,7 @@ component Stripes inherits Rectangle {
     in property <bool> moving;
     in property <color> unlit;
     property <int> count: floor(self.width / 20px);
-    // A light runs along the stripes, so that you can see the app is working
-    // even when the progress stands still. A few steps are past the end.
+    // Moves even when the progress stands still, and a few steps past the end
     property <int> light;
     height: 14px;
     clip: true;
