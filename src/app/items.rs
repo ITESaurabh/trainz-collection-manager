@@ -316,7 +316,7 @@ fn show_why_empty(app: &Rc<App>, query: &Query) {
         show_nothing(
             app,
             "Reading your addons",
-            "This takes a few minutes, and only the first time.",
+            "This takes a few minutes, and only the first time. Archives are read without unpacking them to your disk.",
         );
     } else if query.has_filters() {
         let elsewhere = elsewhere(app);
